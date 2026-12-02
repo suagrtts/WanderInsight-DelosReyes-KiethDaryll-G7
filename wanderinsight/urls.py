@@ -2,13 +2,14 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import RedirectView
+
+from heritage.views import landing_view
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
     path("heritage/", include("heritage.urls")),
-    path("", RedirectView.as_view(pattern_name="accounts:dashboard", permanent=False)),
+    path("", landing_view, name="landing"),
 ]
 
 if settings.DEBUG:

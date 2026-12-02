@@ -18,7 +18,7 @@
 
   <nav class="navbar navbar-expand-xl navbar-dark wi-navbar sticky-top">
     <div class="container">
-      <a class="navbar-brand d-flex align-items-center" href="{% url 'accounts:dashboard' %}">
+      <a class="navbar-brand d-flex align-items-center" href="{% url 'landing' %}">
         <span class="ua-icon me-2" data-ua="globe" data-ua-interaction="hover-loop" data-ua-size="26" style="color: var(--wi-gold);"></span>WanderInsight
         <span class="brand-sub d-none d-sm-inline-block">Cebu Heritage</span>
       </a>
@@ -31,6 +31,22 @@
             {% block role_nav %}
             {% include "partials/role_nav.html" %}
             {% endblock %}
+          {% else %}
+            <li class="nav-item">
+              <a class="nav-link d-inline-flex align-items-center gap-1" href="{% url 'landing' %}#landmarks">
+                <span class="ua-icon" data-ua="map-pin" data-ua-interaction="hover-replay" data-ua-size="18"></span>Landmarks
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link d-inline-flex align-items-center gap-1" href="{% url 'landing' %}#analytics">
+                <span class="ua-icon" data-ua="trending-up" data-ua-interaction="hover-replay" data-ua-size="18"></span>Analytics
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link d-inline-flex align-items-center gap-1" href="{% url 'landing' %}#roles">
+                <span class="ua-icon" data-ua="users" data-ua-interaction="hover-replay" data-ua-size="18"></span>Roles
+              </a>
+            </li>
           {% endif %}
         </ul>
         <ul class="navbar-nav align-items-xl-center">
