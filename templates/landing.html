@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Cebu Cultural Heritage Analytics{% endblock %}
+
+{% block content %}
+<!-- HERO SECTION -->
+<section class="wi-landing-hero">
+  <div class="row align-items-center g-4 g-xl-5">
+    <div class="col-lg-6">
+      <span class="wi-landing-kicker mb-3">
+        <span class="ua-icon" data-ua="explore" data-ua-interaction="hover" data-ua-size="16"></span>
+        CEBU CULTURAL HERITAGE CORRIDOR
+      </span>
+      <h1 class="wi-landing-headline mb-3">
+        Preserving living <span class="wi-accent-italic">heritage</span> through real-time insight.
+      </h1>
+      <p class="wi-landing-lead mb-4">
+        WanderInsight brings Cebu's historic shrines, ancestral houses, and colonial forts together into one interactive registry—combining conservation tracking, visitor origin analytics, and curated landmark photography.
+      </p>
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        {% if user.is_authenticated %}
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+            <span class="ua-icon" data-ua="home" data-ua-interaction="hover" data-ua-size="20"></span>
+            <span>Open My Dashboard</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+          <a href="{% url 'heritage:site_list' %}" class="btn btn-outline-primary px-4 d-inline-flex align-items-center gap-2">
+            <span class="ua-icon" data-ua="map-pin" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+            <span>Browse Heritage Sites</span>
+          </a>
+        {% else %}
+          <a href="{% url 'accounts:register' %}" class="btn btn-primary px-4 d-inline-flex align-items-center gap-2">
+            <span class="ua-icon" data-ua="user-plus" data-ua-interaction="hover" data-ua-size="20"></span>
+            <span>Get Started Free</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+          <a href="{% url 'accounts:login' %}" class="btn btn-outline-primary px-4 d-inline-flex align-items-center gap-2">
+            <span class="ua-icon" data-ua="log-in" data-ua-interaction="click-replay" data-ua-size="18"></span>
+            <span>Log in</span>
+          </a>
+        {% endif %}
+        <a href="#landmarks" class="btn btn-link text-decoration-none fw-semibold px-2 d-inline-flex align-items-center gap-1">
+          <span>Explore landmarks</span>
+          <span class="ua-icon" data-ua="arrow-down" data-ua-interaction="loop" data-ua-size="16"></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="wi-landing-globe-stage">
+        <div class="wi-float-chip wi-float-chip-top d-none d-sm-inline-flex">
+          <span class="wi-pulse-dot"></span>
+          <div>
+            <div class="mono-tag text-muted" style="line-height: 1.1;">Live Registry</div>
+            <div class="fw-semibold" style="line-height: 1.2;">{{ published_site_count }} Published Landmark{{ published_site_count|pluralize }}</div>
+          </div>
+        </div>
+
+        <!-- Standalone Free-Floating Realistic 3D Earth Globe -->
+        <div id="wi-three-canvas" class="three-canvas-wrap" title="Drag to spin 3D Earth globe"></div>
+
+        <div class="wi-float-chip wi-float-chip-bottom d-none d-sm-inline-flex">
+          <span class="ua-icon text-primary" data-ua="trending-up" data-ua-interaction="hover-replay" data-ua-size="20"></span>
+          <div>
+            <div class="mono-tag text-muted" style="line-height: 1.1;">Corridor Foot Traffic</div>
+            <div class="fw-semibold" style="line-height: 1.2;">{{ analytics.total_visitors }} Recorded Visits</div>
+          </div>
+        </div>
+
+        <div class="wi-float-chip wi-float-chip-hint">
+          <i class="bi bi-arrows-move me-1 text-primary" aria-hidden="true"></i>Drag globe to orbit · Click bg for wave
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LIVE METRIC COUNTER STRIP -->
+<section class="wi-reveal mb-2" aria-label="Platform statistics">
+  <div class="wi-stat-strip">
+    <div class="row g-0 text-center text-md-start">
+      <div class="col-6 col-md-3 wi-stat-cell">
+        <div class="d-flex justify-content-center justify-content-md-between align-items-center gap-2 mb-1">
+          <span class="kpi-label">Published Landmarks</span>
+          <span class="ua-icon text-primary d-none d-sm-inline-flex" data-ua="map-pin" data-ua-interaction="hover-replay" data-ua-size="20"></span>
+        </div>
+        <div class="kpi-value" data-countup="{{ published_site_count }}">{{ published_site_count }}</div>
+        <div class="kpi-delta text-muted">Across {{ category_count }} heritage categor{{ category_count|pluralize:"y,ies" }}</div>
+      </div>
+      <div class="col-6 col-md-3 wi-stat-cell">
+        <div class="d-flex justify-content-center justify-content-md-between align-items-center gap-2 mb-1">
+          <span class="kpi-label">Heritage Districts</span>
+          <span class="ua-icon text-primary d-none d-sm-inline-flex" data-ua="globe" data-ua-interaction="hover-loop" data-ua-size="20"></span>
+        </div>
+        <div class="kpi-value" data-countup="{{ district_count }}">{{ district_count }}</div>
+        <div class="kpi-delta text-muted">Metro Cebu to Southern Coast</div>
+      </div>
+      <div class="col-6 col-md-3 wi-stat-cell">
+        <div class="d-flex justify-content-center justify-content-md-between align-items-center gap-2 mb-1">
+          <span class="kpi-label">Recorded Visitors</span>
+          <span class="ua-icon text-success d-none d-sm-inline-flex" data-ua="trending-up" data-ua-interaction="hover-replay" data-ua-size="20"></span>
+        </div>
+        <div class="kpi-value" data-countup="{{ analytics.total_visitors }}">{{ analytics.total_visitors }}</div>
+        <div class="kpi-delta text-success">Avg. {{ analytics.avg_daily }} visitors / log</div>
+      </div>
+      <div class="col-6 col-md-3 wi-stat-cell">
+        <div class="d-flex justify-content-center justify-content-md-between align-items-center gap-2 mb-1">
+          <span class="kpi-label">Active Curators</span>
+          <span class="ua-icon text-primary d-none d-sm-inline-flex" data-ua="users" data-ua-interaction="hover-replay" data-ua-size="20"></span>
+        </div>
+        <div class="kpi-value" data-countup="{{ curator_count }}">{{ curator_count }}</div>
+        <div class="kpi-delta text-muted">Verified site custodians</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURED LANDMARKS INTERACTIVE GALLERY -->
+<section id="landmarks" class="wi-landing-section">
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4 wi-reveal">
+    <div>
+      <span class="wi-section-eyebrow mb-1">
+        <span class="ua-icon" data-ua="map-pin" data-ua-interaction="hover-replay" data-ua-size="16"></span>
+        FEATURED HERITAGE REGISTRY
+      </span>
+      <h2 class="wi-section-title mb-1">Discover Cebu's Historic Landmarks</h2>
+      <p class="text-muted mb-0">Filter by district or cycle through curated landmark photography directly on each card.</p>
+    </div>
+    <div class="d-flex flex-column align-items-lg-end gap-2">
+      {% if district_filters %}
+      <div class="wi-filter-pills" role="group" aria-label="Filter landmarks by district">
+        <button type="button" class="wi-filter-pill active" data-district-filter="all" aria-pressed="true">All Districts</button>
+        {% for d in district_filters %}
+          <button type="button" class="wi-filter-pill" data-district-filter="{{ d.name }}" aria-pressed="false">{{ d.name }}</button>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <span id="wi-landing-landmark-count" class="mono-tag text-muted">Showing {{ featured_sites|length }} landmark{{ featured_sites|length|pluralize }}</span>
+    </div>
+  </div>
+
+  {% if featured_sites %}
+  <div class="row g-4">
+    {% for site in featured_sites %}
+    <div class="col-md-6 col-lg-4 wi-reveal" data-reveal-delay="{% widthratio forloop.counter0 1 70 %}" data-landmark-district="{{ site.district.name }}">
+      <article class="card card-interactive wi-landmark-card">
+        <div class="wi-landmark-card-media">
+          {% with photo_urls=site.gallery_image_urls %}
+            {% if site.resolved_image_url %}
+              <img
+                src="{{ site.resolved_image_url }}"
+                alt="{{ site.name }} in {{ site.municipality }}"
+                class="wi-landmark-card-img"
+                loading="lazy"
+                data-gallery='{{ site.gallery_image_urls_json|escape }}'
+                data-gallery-key="landing_{{ site.slug }}"
+              >
+            {% else %}
+              <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted">
+                <i class="bi bi-bank2 fs-1" aria-hidden="true"></i>
+              </div>
+            {% endif %}
+            <div class="wi-landmark-card-badges">
+              <span class="wi-status-pill wi-status-{{ site.preservation_status|lower }}">{{ site.get_preservation_status_display }}</span>
+            </div>
+            <span class="wi-landmark-card-year">Est. {{ site.established_year }}</span>
+            {% if photo_urls|length > 1 %}
+              <button type="button" class="wi-photo-cycle-btn" title="Cycle landmark photograph" aria-label="Next photograph for {{ site.name }}">
+                <i class="bi bi-images" aria-hidden="true"></i>
+                <span data-photo-idx>1/{{ photo_urls|length }}</span>
+              </button>
+            {% endif %}
+          {% endwith %}
+        </div>
+
+        <div class="card-body d-flex flex-column p-4">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="wi-category-chip">{{ site.category.name }}</span>
+            <span class="mono-tag text-muted">{{ site.district.name }}</span>
+          </div>
+          <h3 class="h4 mb-2">{{ site.name }}</h3>
+          <p class="wi-landmark-card-excerpt mb-3">{{ site.historical_overview }}</p>
+
+          <div class="mt-auto pt-3 border-top d-flex justify-content-between align-items-center">
+            <div class="small">
+              <span class="fw-semibold text-dark">{{ site.total_visitors_sum }}</span>
+              <span class="text-muted">recorded visits</span>
+            </div>
+            {% if user.is_authenticated %}
+              <a href="{% url 'heritage:site_detail' slug=site.slug %}" class="fw-semibold small d-inline-flex align-items-center gap-1">
+                <span>Inspect</span>
+                <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="16"></span>
+              </a>
+            {% else %}
+              <a href="{% url 'accounts:login' %}?next={% url 'heritage:site_detail' slug=site.slug %}" class="fw-semibold small d-inline-flex align-items-center gap-1">
+                <span>Sign in to view</span>
+                <span class="ua-icon" data-ua="arrow-up-right" data-ua-interaction="hover-replay" data-ua-size="16"></span>
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card wi-reveal">
+    <div class="card-body p-5 text-center">
+      <span class="ua-icon text-primary mb-2" data-ua="map-pin" data-ua-interaction="hover-replay" data-ua-size="38"></span>
+      <h3 class="h4 mb-1">Heritage Registry Ready</h3>
+      <p class="text-muted mb-3">Published Cebu landmarks will appear here automatically as Curators add records.</p>
+      <a href="{% url 'accounts:register' %}" class="btn btn-primary">Register as a Curator</a>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<!-- LIVE ANALYTICS PREVIEW -->
+<section id="analytics" class="wi-landing-section">
+  <div class="mb-4 wi-reveal">
+    <span class="wi-section-eyebrow mb-1">
+      <span class="ua-icon" data-ua="trending-up" data-ua-interaction="hover-replay" data-ua-size="16"></span>
+      REAL-TIME CORRIDOR INTELLIGENCE
+    </span>
+    <h2 class="wi-section-title mb-1">From Raw Logbooks to Living Analytics</h2>
+    <p class="text-muted mb-0">Every daily attendance record feeds instant visitation trends and demographic origin breakdowns across Cebu.</p>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-8 wi-reveal">
+      <div class="card h-100">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="fw-semibold d-inline-flex align-items-center gap-2">
+            <span class="ua-icon text-primary" data-ua="trending-up" data-ua-interaction="hover-replay" data-ua-size="20"></span>
+            Regional Heritage Visitation Trend
+          </span>
+          <span class="mono-tag text-muted">
+            {% if analytics.has_chart_data %}{{ analytics.log_count }} verified log{{ analytics.log_count|pluralize }}{% else %}Corridor Preview{% endif %}
+          </span>
+        </div>
+        <div class="card-body">
+          <div class="chart-box">
+            <canvas
+              id="wi-visitation-chart"
+              {% if analytics.has_chart_data %}
+                data-labels='{{ analytics.trend_labels_json|escape }}'
+                data-values='{{ analytics.trend_values_json|escape }}'
+              {% endif %}
+            ></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4 wi-reveal" data-reveal-delay="90">
+      <div class="card h-100">
+        <div class="card-header fw-semibold d-flex align-items-center gap-2">
+          <span class="ua-icon text-primary" data-ua="pie-chart" data-ua-interaction="hover-replay" data-ua-size="20"></span>
+          Visitor Origin Composition
+        </div>
+        <div class="card-body d-flex flex-column justify-content-between">
+          <div class="chart-box">
+            <canvas
+              id="wi-demographic-chart"
+              {% if analytics.total_visitors > 0 %}
+                data-origin-values='{{ analytics.origin_values_json|escape }}'
+              {% endif %}
+            ></canvas>
+          </div>
+          {% if analytics.total_visitors > 0 %}
+          <div class="row g-2 text-center pt-3 mt-2 border-top small">
+            <div class="col-4">
+              <div class="mono-tag text-muted">Local</div>
+              <div class="fw-bold">{{ analytics.local_pct }}%</div>
+            </div>
+            <div class="col-4">
+              <div class="mono-tag text-muted">Domestic</div>
+              <div class="fw-bold">{{ analytics.domestic_pct }}%</div>
+            </div>
+            <div class="col-4">
+              <div class="mono-tag text-muted">Foreign</div>
+              <div class="fw-bold">{{ analytics.foreign_pct }}%</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INTERACTIVE ROLE EXPERIENCE SWITCHER -->
+<section id="roles" class="wi-landing-section">
+  <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 mb-4 wi-reveal">
+    <div>
+      <span class="wi-section-eyebrow mb-1">
+        <span class="ua-icon" data-ua="shield" data-ua-interaction="hover-replay" data-ua-size="16"></span>
+        TAILORED WORKSPACES
+      </span>
+      <h2 class="wi-section-title mb-1">Built for Every Heritage Stakeholder</h2>
+      <p class="text-muted mb-0">Switch roles below to explore how WanderInsight adapts dashboards and permissions for each user.</p>
+    </div>
+
+    <div class="wi-role-tabs" role="tablist" aria-label="User role workspaces">
+      <button type="button" class="wi-role-tab" role="tab" id="tab-viewer" aria-selected="true" aria-controls="panel-viewer" data-role-tab="viewer" tabindex="0">
+        <span class="ua-icon" data-ua="explore" data-ua-interaction="hover" data-ua-size="18"></span>
+        Viewer
+      </button>
+      <button type="button" class="wi-role-tab" role="tab" id="tab-curator" aria-selected="false" aria-controls="panel-curator" data-role-tab="curator" tabindex="-1">
+        <span class="ua-icon" data-ua="edit" data-ua-interaction="hover" data-ua-size="18"></span>
+        Curator
+      </button>
+      <button type="button" class="wi-role-tab" role="tab" id="tab-admin" aria-selected="false" aria-controls="panel-admin" data-role-tab="admin" tabindex="-1">
+        <span class="ua-icon" data-ua="shield" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+        Administrator
+      </button>
+    </div>
+  </div>
+
+  <!-- Viewer Panel -->
+  <div id="panel-viewer" role="tabpanel" aria-labelledby="tab-viewer" data-role-panel="viewer" class="card wi-role-panel wi-reveal" data-role-theme="viewer">
+    <div class="card-body p-4 p-lg-5">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-5">
+          <span class="badge role-badge role-viewer mb-2">Viewer Workspace</span>
+          <h3 class="h2 mb-2">Explore &amp; Research Public Heritage Data</h3>
+          <p class="text-muted mb-4">Ideal for students, cultural historians, tourism planners, and heritage enthusiasts looking for verified landmark profiles and clear visitation trends.</p>
+          <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'accounts:register' %}{% endif %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+            <span>{% if user.is_authenticated %}Go to Dashboard{% else %}Register as Viewer{% endif %}</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+        </div>
+        <div class="col-lg-7">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-primary" data-ua="map-pin" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Verified Landmark Catalog</div>
+                  <div class="small text-muted">Search and filter published Cebu landmarks by district, category, and conservation state.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-primary" data-ua="trending-up" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Interactive Foot-Traffic Charts</div>
+                  <div class="small text-muted">Inspect monthly attendance trends and local vs. domestic vs. international ratios.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-primary" data-ua="image" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Rotating Photo Galleries</div>
+                  <div class="small text-muted">View curated archival and contemporary landmark photography on every detail page.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-primary" data-ua="user" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Personal Profile Controls</div>
+                  <div class="small text-muted">Manage your profile details, organization affiliation, avatar, and account security.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Curator Panel -->
+  <div id="panel-curator" role="tabpanel" aria-labelledby="tab-curator" data-role-panel="curator" class="card wi-role-panel d-none" data-role-theme="curator">
+    <div class="card-body p-4 p-lg-5">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-5">
+          <span class="badge role-badge role-curator mb-2">Curator Workspace</span>
+          <h3 class="h2 mb-2">Manage Landmarks &amp; Daily Attendance</h3>
+          <p class="text-muted mb-4">Designed for heritage site curators, museum directors, and shrinemasters to maintain site records and submit validated visitor headcounts.</p>
+          <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'accounts:register' %}{% endif %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+            <span>{% if user.is_authenticated %}Go to Dashboard{% else %}Register as Curator{% endif %}</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+        </div>
+        <div class="col-lg-7">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-success" data-ua="plus-circle" data-ua-interaction="click-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Landmark Registration &amp; Editing</div>
+                  <div class="small text-muted">Register sites with GPS coordinates, founding year, preservation tags, and cover photos.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-success" data-ua="calendar" data-ua-interaction="hover" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Validated Visitation Logging</div>
+                  <div class="small text-muted">Submit daily local, domestic, and foreign counts with automatic sum &amp; capacity checks.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-success" data-ua="bar-chart-2" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Dedicated Site Performance</div>
+                  <div class="small text-muted">Monitor monthly attendance trajectories and weather conditions across your managed sites.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-success" data-ua="lock" data-ua-interaction="click-toggle" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Custodian Ownership Protection</div>
+                  <div class="small text-muted">Full edit control over your managed sites while keeping other curators' records safe.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Administrator Panel -->
+  <div id="panel-admin" role="tabpanel" aria-labelledby="tab-admin" data-role-panel="admin" class="card wi-role-panel d-none" data-role-theme="admin">
+    <div class="card-body p-4 p-lg-5">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-5">
+          <span class="badge role-badge role-admin mb-2">Administrator Console</span>
+          <h3 class="h2 mb-2">Govern Users, Taxonomies &amp; Corridor Data</h3>
+          <p class="text-muted mb-4">Provides municipal tourism heads and system administrators full oversight of accounts, heritage districts, categories, and city-wide analytics.</p>
+          <a href="{% if user.is_authenticated %}{% url 'accounts:dashboard' %}{% else %}{% url 'accounts:login' %}{% endif %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+            <span>{% if user.is_authenticated %}Open Console{% else %}Administrator Log in{% endif %}</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+        </div>
+        <div class="col-lg-7">
+          <div class="row g-3">
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-danger" data-ua="users" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Account &amp; Role Governance</div>
+                  <div class="small text-muted">Manage Administrators, Curators, and Viewers from a themed heritage governance console.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-danger" data-ua="layers" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">District &amp; Category Taxonomy</div>
+                  <div class="small text-muted">Maintain normalized geographic corridors and landmark classifications across Cebu.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-danger" data-ua="database" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">City-Wide Comparative Ranking</div>
+                  <div class="small text-muted">Compare foot traffic and preservation readiness across every registered heritage site.</div>
+                </div>
+              </div>
+            </div>
+            <div class="col-sm-6">
+              <div class="wi-role-feature-item h-100">
+                <span class="ua-icon text-danger" data-ua="shield" data-ua-interaction="hover-replay" data-ua-size="22"></span>
+                <div>
+                  <div class="fw-semibold">Enforced Data Integrity</div>
+                  <div class="small text-muted">Database-backed uniqueness, coordinate boundaries, and strict role-based access rules.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CALL TO ACTION BANNER -->
+<section class="wi-landing-section pt-2 pb-4 wi-reveal">
+  <div class="wi-cta-banner">
+    <div class="row align-items-center g-4 position-relative" style="z-index: 2;">
+      <div class="col-lg-8">
+        <span class="mono-tag d-inline-flex align-items-center gap-1 mb-2" style="color: var(--wi-gold);">
+          <span class="ua-icon" data-ua="award" data-ua-interaction="hover-replay" data-ua-size="16"></span>
+          JOIN WANDERINSIGHT
+        </span>
+        <h2 class="h1 mb-2">Start tracking Cebu's cultural heritage today.</h2>
+        <p class="mb-0 text-white-50" style="max-width: 58ch;">
+          Whether you're curating a centuries-old parish landmark or researching regional tourism dynamics, your personalized dashboard is ready.
+        </p>
+      </div>
+      <div class="col-lg-4 d-flex flex-wrap justify-content-lg-end gap-2">
+        {% if user.is_authenticated %}
+          <a href="{% url 'accounts:dashboard' %}" class="btn btn-light fw-semibold px-4 d-inline-flex align-items-center gap-2">
+            <span>Go to Dashboard</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+        {% else %}
+          <a href="{% url 'accounts:register' %}" class="btn btn-light fw-semibold px-4 d-inline-flex align-items-center gap-2">
+            <span>Create Account</span>
+            <span class="ua-icon" data-ua="arrow-right" data-ua-interaction="hover-replay" data-ua-size="18"></span>
+          </a>
+          <a href="{% url 'accounts:login' %}" class="btn btn-outline-light px-4 d-inline-flex align-items-center gap-2">
+            <span>Log in</span>
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/landing.js' %}"></script>
+{% endblock %}
