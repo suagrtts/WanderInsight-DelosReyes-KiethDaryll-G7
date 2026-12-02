@@ -141,6 +141,15 @@ class HeritageSiteForm(HeritageFormMixin, forms.ModelForm):
                 raise forms.ValidationError("Upload a valid JPEG, PNG, or WebP photograph.")
         return photo
 
+    def clean_custodian_organization(self):
+        return (self.cleaned_data.get("custodian_organization") or "").strip()
+
+    def clean_image_url(self):
+        url = (self.cleaned_data.get("image_url") or "").strip()
+        if url and not (url.startswith("https://") or url.startswith("http://")):
+            raise forms.ValidationError("Image URL must begin with http:// or https://.")
+        return url
+
     def clean_historical_overview(self):
         overview = (self.cleaned_data.get("historical_overview") or "").strip()
         if len(overview) < 30:
@@ -174,6 +183,20 @@ class DistrictForm(HeritageFormMixin, forms.ModelForm):
             "description": forms.Textarea(attrs={"rows": 2}),
         }
 
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if len(name) < 3:
+            raise forms.ValidationError("District name must be at least 3 characters long.")
+        qs = District.objects.filter(name__iexact=name)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(f'A district named "{name}" already exists.')
+        return name
+
+    def clean_description(self):
+        return (self.cleaned_data.get("description") or "").strip()
+
 
 class HeritageCategoryForm(HeritageFormMixin, forms.ModelForm):
     class Meta:
@@ -186,7 +209,31 @@ class HeritageCategoryForm(HeritageFormMixin, forms.ModelForm):
         }
 
     def clean_code(self):
-        return (self.cleaned_data.get("code") or "").strip().upper().replace(" ", "_")
+        code = (self.cleaned_data.get("code") or "").strip().upper().replace(" ", "_")
+        if len(code) < 2:
+            raise forms.ValidationError("Category code must be at least 2 characters long.")
+        if not all(ch.isalnum() or ch == "_" for ch in code):
+            raise forms.ValidationError("Category code may only contain letters, numbers, and underscores.")
+        qs = HeritageCategory.objects.filter(code__iexact=code)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(f'A heritage category with code "{code}" already exists.')
+        return code
+
+    def clean_name(self):
+        name = (self.cleaned_data.get("name") or "").strip()
+        if len(name) < 3:
+            raise forms.ValidationError("Category name must be at least 3 characters long.")
+        qs = HeritageCategory.objects.filter(name__iexact=name)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError(f'A heritage category named "{name}" already exists.')
+        return name
+
+    def clean_description(self):
+        return (self.cleaned_data.get("description") or "").strip()
 
 
 class VisitationLogForm(HeritageFormMixin, forms.ModelForm):
@@ -239,6 +286,12 @@ class VisitationLogForm(HeritageFormMixin, forms.ModelForm):
         if visit_date and visit_date > timezone.localdate():
             raise forms.ValidationError("Visitation date cannot be in the future.")
         return visit_date
+
+    def clean_special_event(self):
+        return (self.cleaned_data.get("special_event") or "").strip()
+
+    def clean_remarks(self):
+        return (self.cleaned_data.get("remarks") or "").strip()
 
     def clean(self):
         cleaned = super().clean()

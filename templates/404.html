@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Page Not Found (404){% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+  <div class="col-12 col-md-9 col-lg-7">
+    <div class="card wi-card shadow-sm border-0 overflow-hidden">
+      <div class="card-body p-4 p-md-5 text-center">
+        <span class="badge rounded-pill px-3 py-2 mb-3 mono-tag" style="background: rgba(140, 59, 26, 0.12); color: var(--wi-terracotta, #8C3B1A); letter-spacing: 0.08em;">
+          HTTP 404 · RESOURCE NOT FOUND
+        </span>
+        <h1 class="display-5 fw-bold mb-3" style="color: var(--wi-ink, #1E2421);">
+          Landmark or Page Not Found
+        </h1>
+        <p class="text-muted mb-4 mx-auto" style="max-width: 34rem;">
+          The heritage site, visitation log, or page you requested could not be located in the WanderInsight registry.
+          It may have been moved, removed, or the URL may contain an invalid identifier.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          {% if user.is_authenticated %}
+            <a href="{% url 'accounts:dashboard' %}" class="btn btn-primary px-4">
+              <i class="bi bi-speedometer2 me-1"></i> Return to Dashboard
+            </a>
+            <a href="{% url 'heritage:site_list' %}" class="btn btn-outline-secondary px-4">
+              <i class="bi bi-geo-alt me-1"></i> Browse Heritage Sites
+            </a>
+          {% else %}
+            <a href="{% url 'landing' %}" class="btn btn-primary px-4">
+              <i class="bi bi-house-door me-1"></i> Back to Home
+            </a>
+            <a href="{% url 'accounts:login' %}" class="btn btn-outline-secondary px-4">
+              <i class="bi bi-box-arrow-in-right me-1"></i> Log In
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
