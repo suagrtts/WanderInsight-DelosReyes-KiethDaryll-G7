@@ -70,8 +70,29 @@ Open `http://127.0.0.1:8000/` in your browser.
 
 ---
 
+## Project Development 3 – Hardening of Core Features
+
+WanderInsight's core feature (`heritage` app) and standard account features (`accounts` app) are hardened for reliability, security, and data integrity:
+
+- **Validation & Error Handling:** Server-side validation on all forms (`HeritageSiteForm`, `VisitationLogForm`, `DistrictForm`, `HeritageCategoryForm`, `RegistrationForm`, `ProfileForm`), business rules (**BR-01**, **BR-04**, **BR-10**, Cebu GPS bounds, historical year bounds), `get_object_or_404` on all detail/mutation routes, and custom branded `404.html`, `403.html`, and standalone `500.html` error pages (no Django debug tracebacks when `DEBUG=False`).
+- **Security & Access Control:** `@login_required` and `@role_required` enforced in every protected view, Curator record ownership isolation (`can_manage()`), unpublished draft non-leakage, CSRF tokens on all POST forms, POST-only deletes/updates/logout, Django ORM only (zero raw SQL or `|safe`), and `.env`-driven `SECRET_KEY` and `DEBUG`.
+- **Data Integrity & Database:** PostgreSQL `UniqueConstraint` and `CheckConstraint` enforcement, explicit `on_delete` policies (`PROTECT` for reference taxonomy, `CASCADE` for owned records), `transaction.atomic()` wrapping all multi-step saves and deletes with graceful `IntegrityError` recovery, Post/Redirect/Get (PRG) duplicate-submission prevention, `select_related` / `prefetch_related` on list/detail pages, and explicit delete confirmation pages.
+
+---
+
 ## Running Automated Tests
 
+Ensure your virtual environment is activated and `.env` is configured (see Setup Instructions above), then run:
+
 ```bash
+# Run the full test suite (accounts + heritage + PD3 hardening tests)
 python manage.py test
+
+# Run with verbose per-test output
+python manage.py test -v 2
+
+# Run only the core feature & hardening tests
+python manage.py test heritage -v 2
 ```
+
+By default, `python manage.py test` runs against an isolated in-memory SQLite database for fast, repeatable execution without mutating production/Supabase data. To run tests against PostgreSQL instead, set `USE_POSTGRES_FOR_TESTS=True`.
