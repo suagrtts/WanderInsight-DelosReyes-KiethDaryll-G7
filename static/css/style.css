@@ -101,34 +101,26 @@ button:focus-visible,
   );
 }
 
-/* Live Telemetry Coordinate Pill in Navbar */
-.wi-telemetry-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: #EAE3D5;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(200, 146, 46, 0.35);
-  border-radius: 999px;
-  padding: 0.25rem 0.7rem;
-}
-.wi-pulse-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4ADE80;
-  box-shadow: 0 0 8px #4ADE80;
-  animation: wiPulse 1.8s infinite;
-}
-@keyframes wiPulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.35); opacity: 0.55; }
-}
 .wi-footer {
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(10px);
+}
+.wi-footer-toggle {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0.15rem 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wi-ink-muted);
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+.wi-footer-toggle:hover,
+.wi-footer-toggle:focus-visible {
+  color: var(--wi-primary);
 }
 
 h1, h2, h3, .serif-heading {
@@ -796,19 +788,21 @@ html {
 .wi-landing-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--wi-primary);
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(200, 146, 46, 0.4);
-  border-radius: 999px;
-  padding: 0.35rem 0.9rem;
-  box-shadow: 0 4px 14px rgba(22, 20, 18, 0.05);
+}
+.wi-landing-kicker::before {
+  content: "";
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5px;
+  background: var(--wi-gold);
+  border-radius: 2px;
 }
 .wi-landing-headline {
   font-family: var(--font-serif);
@@ -872,57 +866,6 @@ html {
 }
 .wi-landing-globe-stage .three-canvas-wrap:active {
   cursor: grabbing;
-}
-
-/* Floating Frosted Telemetry Chips orbiting the 3D Globe */
-.wi-float-chip {
-  position: absolute;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.5rem 0.9rem;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(200, 146, 46, 0.42);
-  border-radius: 12px;
-  box-shadow: 0 10px 28px rgba(22, 20, 18, 0.1);
-  font-size: 0.8rem;
-  color: var(--wi-ink);
-  pointer-events: none;
-}
-.wi-float-chip-top {
-  top: 1.25rem;
-  right: 0.5rem;
-}
-.wi-float-chip-bottom {
-  bottom: 1.5rem;
-  left: 0.25rem;
-}
-.wi-float-chip-hint {
-  bottom: 0.4rem;
-  right: 1rem;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--wi-ink-muted);
-  padding: 0.35rem 0.75rem;
-  border-radius: 999px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .wi-float-chip-top {
-    animation: wiFloatSlow 5.5s ease-in-out infinite;
-  }
-  .wi-float-chip-bottom {
-    animation: wiFloatSlow 6.4s ease-in-out 1.1s infinite;
-  }
-  @keyframes wiFloatSlow {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-7px); }
-  }
 }
 
 /* Live Metric Strip */
@@ -1196,13 +1139,5 @@ html {
   }
   .wi-landing-globe-stage .three-canvas-wrap {
     height: 340px;
-  }
-  .wi-float-chip-top {
-    top: 0.25rem;
-    right: 0;
-  }
-  .wi-float-chip-bottom {
-    bottom: 0.5rem;
-    left: 0;
   }
 }
