@@ -1,13 +1,20 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.db import IntegrityError, transaction
+from django.db.models import ProtectedError
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
+from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
+from wanderinsight.views import custom_403, custom_500
 
+from .forms import HeritageSiteForm
 from .models import District, HeritageCategory, HeritageSite, PreservationTag, VisitationLog
 
 
@@ -582,4 +589,424 @@ class LandingPageTests(TestCase):
         self.assertContains(resp, "Heritage Registry Ready")
         self.assertEqual(resp.context["published_site_count"], 0)
         self.assertEqual(resp.context["analytics"]["total_visitors"], 0)
+
+
+class PD3HardeningTests(TestCase):
+    """Comprehensive Project Development 3 hardening suite for reliability, security, and data integrity."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="pd3_admin",
+            email="pd3_admin@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.ADMIN,
+        )
+        self.curator_a = User.objects.create_user(
+            username="pd3_curator_a",
+            email="pd3_curator_a@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.CURATOR,
+        )
+        self.curator_b = User.objects.create_user(
+            username="pd3_curator_b",
+            email="pd3_curator_b@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.CURATOR,
+        )
+        self.viewer = User.objects.create_user(
+            username="pd3_viewer",
+            email="pd3_viewer@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.VIEWER,
+        )
+        self.district = District.objects.create(
+            name="Old Downtown Cebu",
+            zone=District.Zone.METRO_CEBU,
+            description="Historic core of Cebu City.",
+        )
+        self.category = HeritageCategory.objects.create(
+            code="COLONIAL_CHURCH",
+            name="Spanish Colonial Church",
+            description="Historic coral-stone churches.",
+        )
+        self.tag = PreservationTag.objects.create(
+            code="NHCP_MARKER",
+            name="NHCP Historical Marker",
+        )
+        self.site_a = HeritageSite.objects.create(
+            name="Metropolitan Cathedral of Cebu",
+            district=self.district,
+            category=self.category,
+            created_by=self.curator_a,
+            municipality="Cebu City",
+            established_year=1595,
+            latitude=Decimal("10.29560"),
+            longitude=Decimal("123.90320"),
+            daily_capacity=1500,
+            entry_fee=Decimal("0.00"),
+            historical_overview="Ecclesiastical seat of the Archdiocese of Cebu built with coral stone walls.",
+            is_published=True,
+        )
+        self.site_a.preservation_tags.add(self.tag)
+        self.draft_a = HeritageSite.objects.create(
+            name="Private Conservation Draft Vault",
+            district=self.district,
+            category=self.category,
+            created_by=self.curator_a,
+            municipality="Cebu City",
+            established_year=1820,
+            latitude=Decimal("10.29600"),
+            longitude=Decimal("123.90350"),
+            daily_capacity=120,
+            entry_fee=Decimal("50.00"),
+            historical_overview="Internal unpublished restoration draft site restricted to owner and admin.",
+            is_published=False,
+        )
+        self.today = timezone.localdate()
+        self.log_a = VisitationLog.objects.create(
+            site=self.site_a,
+            recorded_by=self.curator_a,
+            visit_date=self.today - timedelta(days=1),
+            local_visitors=120,
+            domestic_visitors=50,
+            foreign_visitors=30,
+            total_visitors=200,
+            weather_condition=VisitationLog.WeatherCondition.SUNNY,
+        )
+        self.draft_log_a = VisitationLog.objects.create(
+            site=self.draft_a,
+            recorded_by=self.curator_a,
+            visit_date=self.today - timedelta(days=1),
+            local_visitors=15,
+            domestic_visitors=5,
+            foreign_visitors=0,
+            total_visitors=20,
+            weather_condition=VisitationLog.WeatherCondition.OVERCAST,
+        )
+
+    def test_valid_site_and_visitation_log_creation_persists_atomically(self):
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+        site_resp = self.client.post(
+            reverse("heritage:site_create"),
+            {
+                "name": "Yap-San Diego Ancestral House",
+                "district": self.district.id,
+                "category": self.category.id,
+                "municipality": "Cebu City",
+                "established_year": 1675,
+                "preservation_status": HeritageSite.PreservationStatus.WELL_PRESERVED,
+                "latitude": "10.29860",
+                "longitude": "123.90410",
+                "daily_capacity": 200,
+                "entry_fee": "100.00",
+                "custodian_organization": "  San Diego Family Heritage Trust  ",
+                "preservation_tags": [self.tag.id],
+                "image_url": "https://upload.wikimedia.org/wikipedia/commons/sample-house.jpg",
+                "historical_overview": "One of the oldest residential coral-stone and hardwood ancestral houses in Cebu.",
+                "is_published": "on",
+            },
+        )
+        self.assertEqual(site_resp.status_code, 302)
+        new_site = HeritageSite.objects.get(name="Yap-San Diego Ancestral House")
+        self.assertEqual(new_site.custodian_organization, "San Diego Family Heritage Trust")
+        self.assertIn(self.tag, new_site.preservation_tags.all())
+
+        log_resp = self.client.post(
+            reverse("heritage:site_log_create", args=[new_site.slug]),
+            {
+                "site": new_site.id,
+                "visit_date": self.today.isoformat(),
+                "local_visitors": 40,
+                "domestic_visitors": 35,
+                "foreign_visitors": 25,
+                "total_visitors": 100,
+                "weather_condition": VisitationLog.WeatherCondition.SUNNY,
+                "special_event": "  Heritage Walk  ",
+                "remarks": "  Smooth flow  ",
+            },
+        )
+        self.assertRedirects(log_resp, reverse("heritage:site_detail", args=[new_site.slug]))
+        saved_log = VisitationLog.objects.get(site=new_site, visit_date=self.today)
+        self.assertEqual(saved_log.special_event, "Heritage Walk")
+        self.assertEqual(saved_log.remarks, "Smooth flow")
+
+    def test_invalid_inputs_rejected_server_side(self):
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+        resp = self.client.post(
+            reverse("heritage:site_create"),
+            {
+                "name": "AB",  # too short
+                "district": self.district.id,
+                "category": self.category.id,
+                "municipality": "X",  # too short
+                "established_year": 2999,  # future year
+                "preservation_status": HeritageSite.PreservationStatus.WELL_PRESERVED,
+                "latitude": "8.00000",  # outside Cebu
+                "longitude": "120.00000",  # outside Cebu
+                "daily_capacity": 2,  # below min 10
+                "entry_fee": "-10.00",  # negative
+                "image_url": "ftp://malicious.example.com/file.jpg",  # disallowed scheme
+                "historical_overview": "Short",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "at least 3 characters")
+        self.assertContains(resp, "http:// or https://")
+        self.assertFalse(HeritageSite.objects.filter(name="AB").exists())
+
+        # Case-insensitive duplicate District and Category rejected by Admin taxonomy form
+        self.client.login(username="pd3_admin", password="StrongPassword123!")
+        dup_dist = self.client.post(
+            reverse("heritage:taxonomy_manage"),
+            {
+                "form_kind": "district",
+                "dist-name": "old downtown cebu",
+                "dist-zone": District.Zone.METRO_CEBU,
+            },
+        )
+        self.assertEqual(dup_dist.status_code, 200)
+        self.assertContains(dup_dist, "already exists")
+
+        dup_cat = self.client.post(
+            reverse("heritage:taxonomy_manage"),
+            {
+                "form_kind": "category",
+                "cat-code": "colonial_church",
+                "cat-name": "spanish colonial church",
+            },
+        )
+        self.assertEqual(dup_cat.status_code, 200)
+        self.assertContains(dup_cat, "already exists")
+
+        bad_kind = self.client.post(
+            reverse("heritage:taxonomy_manage"),
+            {"form_kind": "unknown_action"},
+        )
+        self.assertEqual(bad_kind.status_code, 200)
+        self.assertContains(bad_kind, "Invalid taxonomy action requested")
+
+    def test_all_core_views_require_login(self):
+        protected_urls = [
+            reverse("heritage:site_list"),
+            reverse("heritage:site_create"),
+            reverse("heritage:site_detail", args=[self.site_a.slug]),
+            reverse("heritage:site_update", args=[self.site_a.slug]),
+            reverse("heritage:site_delete", args=[self.site_a.slug]),
+            reverse("heritage:site_log_create", args=[self.site_a.slug]),
+            reverse("heritage:log_list"),
+            reverse("heritage:log_create"),
+            reverse("heritage:log_update", args=[self.log_a.pk]),
+            reverse("heritage:log_delete", args=[self.log_a.pk]),
+            reverse("heritage:taxonomy_manage"),
+        ]
+        login_url = reverse("accounts:login")
+        for url in protected_urls:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 302, f"Expected redirect to login for {url}")
+            self.assertIn(login_url, resp.url)
+
+    def test_role_checks_block_viewer_and_non_admin_from_restricted_views(self):
+        self.client.login(username="pd3_viewer", password="StrongPassword123!")
+        for url in [
+            reverse("heritage:site_create"),
+            reverse("heritage:site_update", args=[self.site_a.slug]),
+            reverse("heritage:site_delete", args=[self.site_a.slug]),
+            reverse("heritage:log_list"),
+            reverse("heritage:log_create"),
+            reverse("heritage:log_update", args=[self.log_a.pk]),
+            reverse("heritage:log_delete", args=[self.log_a.pk]),
+            reverse("heritage:taxonomy_manage"),
+        ]:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 302, f"Viewer must be blocked from {url}")
+            self.assertIn(reverse("accounts:dashboard"), resp.url)
+
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+        tax_resp = self.client.get(reverse("heritage:taxonomy_manage"))
+        self.assertRedirects(tax_resp, reverse("accounts:dashboard"), fetch_redirect_response=False)
+
+    def test_curator_cannot_access_or_mutate_other_curators_unpublished_draft_or_logs(self):
+        self.client.login(username="pd3_curator_b", password="StrongPassword123!")
+
+        # Cannot view, edit, delete, or log against Curator A's unpublished draft
+        for url in [
+            reverse("heritage:site_detail", args=[self.draft_a.slug]),
+            reverse("heritage:site_update", args=[self.draft_a.slug]),
+            reverse("heritage:site_delete", args=[self.draft_a.slug]),
+            reverse("heritage:site_log_create", args=[self.draft_a.slug]),
+        ]:
+            resp = self.client.get(url)
+            self.assertRedirects(resp, reverse("heritage:site_list"))
+
+        # Cannot edit or delete logs belonging to Curator A's unpublished draft (no slug leakage)
+        for url in [
+            reverse("heritage:log_update", args=[self.draft_log_a.pk]),
+            reverse("heritage:log_delete", args=[self.draft_log_a.pk]),
+        ]:
+            resp = self.client.post(url)
+            self.assertRedirects(resp, reverse("heritage:log_list"))
+            self.assertNotIn(self.draft_a.slug, resp.url)
+        self.assertTrue(VisitationLog.objects.filter(pk=self.draft_log_a.pk).exists())
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver", "127.0.0.1", "localhost"])
+    def test_custom_404_page_rendered_for_invalid_urls_and_ids(self):
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+        for bad_url in [
+            reverse("heritage:site_detail", args=["nonexistent-cebu-landmark-999"]),
+            reverse("heritage:log_update", args=[999999]),
+            reverse("heritage:log_delete", args=[999999]),
+            "/heritage/does-not-exist-anywhere/",
+        ]:
+            resp = self.client.get(bad_url)
+            self.assertEqual(resp.status_code, 404, f"Expected 404 for {bad_url}")
+            self.assertContains(resp, "Landmark or Page Not Found", status_code=404)
+            self.assertNotContains(resp, "Traceback", status_code=404)
+
+    def test_custom_500_and_403_handlers_render_without_traceback(self):
+        rf = RequestFactory()
+        req = rf.get("/simulated-error/")
+        req.user = self.curator_a
+
+        resp_500 = custom_500(req)
+        self.assertEqual(resp_500.status_code, 500)
+        self.assertIn(b"HTTP 500", resp_500.content)
+        self.assertNotIn(b"Traceback", resp_500.content)
+
+        resp_403 = custom_403(req)
+        self.assertEqual(resp_403.status_code, 403)
+        self.assertIn(b"HTTP 403", resp_403.content)
+
+    def test_delete_actions_require_post_and_confirmation_page(self):
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+
+        get_site_del = self.client.get(reverse("heritage:site_delete", args=[self.site_a.slug]))
+        self.assertEqual(get_site_del.status_code, 200)
+        self.assertTemplateUsed(get_site_del, "heritage/site_confirm_delete.html")
+        self.assertTrue(HeritageSite.objects.filter(pk=self.site_a.pk).exists())
+
+        get_log_del = self.client.get(reverse("heritage:log_delete", args=[self.log_a.pk]))
+        self.assertEqual(get_log_del.status_code, 200)
+        self.assertTemplateUsed(get_log_del, "heritage/log_confirm_delete.html")
+        self.assertTrue(VisitationLog.objects.filter(pk=self.log_a.pk).exists())
+
+        # Logout must also reject GET requests
+        get_logout = self.client.get(reverse("accounts:logout"))
+        self.assertEqual(get_logout.status_code, 405)
+
+    def test_csrf_protection_blocks_forged_post_requests(self):
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.curator_a)
+        for url in [
+            reverse("heritage:site_create"),
+            reverse("heritage:site_delete", args=[self.site_a.slug]),
+            reverse("heritage:log_create"),
+            reverse("heritage:log_delete", args=[self.log_a.pk]),
+        ]:
+            resp = csrf_client.post(url, {})
+            self.assertEqual(resp.status_code, 403, f"CSRF check must reject forged POST to {url}")
+        self.assertTrue(HeritageSite.objects.filter(pk=self.site_a.pk).exists())
+        self.assertTrue(VisitationLog.objects.filter(pk=self.log_a.pk).exists())
+
+    def test_database_constraints_and_on_delete_protect_enforced(self):
+        with self.assertRaises(ProtectedError):
+            self.district.delete()
+        with self.assertRaises(ProtectedError):
+            self.category.delete()
+
+        # DB-level CheckConstraint for BR-01 (sum mismatch)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                VisitationLog.objects.create(
+                    site=self.site_a,
+                    recorded_by=self.curator_a,
+                    visit_date=self.today,
+                    local_visitors=10,
+                    domestic_visitors=10,
+                    foreign_visitors=10,
+                    total_visitors=99,
+                )
+
+        # DB-level UniqueConstraint for BR-04 (duplicate site + visit_date)
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                VisitationLog.objects.create(
+                    site=self.site_a,
+                    recorded_by=self.curator_a,
+                    visit_date=self.log_a.visit_date,
+                    local_visitors=10,
+                    domestic_visitors=0,
+                    foreign_visitors=0,
+                    total_visitors=10,
+                )
+
+    def test_list_pages_use_select_and_prefetch_without_n_plus_one(self):
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+
+        with CaptureQueriesContext(connection) as baseline_sites_ctx:
+            resp_base_sites = self.client.get(reverse("heritage:site_list"))
+        self.assertEqual(resp_base_sites.status_code, 200)
+
+        with CaptureQueriesContext(connection) as baseline_logs_ctx:
+            resp_base_logs = self.client.get(reverse("heritage:log_list"))
+        self.assertEqual(resp_base_logs.status_code, 200)
+
+        for idx in range(5):
+            site = HeritageSite.objects.create(
+                name=f"Heritage Landmark {idx}",
+                district=self.district,
+                category=self.category,
+                created_by=self.curator_a,
+                municipality="Cebu City",
+                established_year=1700 + idx,
+                latitude=Decimal("10.29500"),
+                longitude=Decimal("123.90300"),
+                daily_capacity=500,
+                historical_overview="Historical landmark record used to verify bounded SQL query counts.",
+                is_published=True,
+            )
+            site.preservation_tags.add(self.tag)
+            VisitationLog.objects.create(
+                site=site,
+                recorded_by=self.curator_a,
+                visit_date=self.today - timedelta(days=idx + 2),
+                local_visitors=50,
+                domestic_visitors=25,
+                foreign_visitors=25,
+                total_visitors=100,
+            )
+
+        with CaptureQueriesContext(connection) as scaled_sites_ctx:
+            resp_sites = self.client.get(reverse("heritage:site_list"))
+        self.assertEqual(resp_sites.status_code, 200)
+        self.assertEqual(len(scaled_sites_ctx), len(baseline_sites_ctx))
+
+        with CaptureQueriesContext(connection) as scaled_logs_ctx:
+            resp_logs = self.client.get(reverse("heritage:log_list"))
+        self.assertEqual(resp_logs.status_code, 200)
+        self.assertLessEqual(len(scaled_logs_ctx), len(baseline_logs_ctx))
+
+    def test_site_create_rolls_back_atomically_on_m2m_failure(self):
+        self.client.login(username="pd3_curator_a", password="StrongPassword123!")
+        with patch.object(HeritageSiteForm, "_save_m2m", side_effect=RuntimeError("Simulated M2M failure")):
+            with self.assertRaises(RuntimeError):
+                self.client.post(
+                    reverse("heritage:site_create"),
+                    {
+                        "name": "Atomic Rollback Landmark",
+                        "district": self.district.id,
+                        "category": self.category.id,
+                        "municipality": "Cebu City",
+                        "established_year": 1750,
+                        "preservation_status": HeritageSite.PreservationStatus.WELL_PRESERVED,
+                        "latitude": "10.29500",
+                        "longitude": "123.90300",
+                        "daily_capacity": 300,
+                        "entry_fee": "0.00",
+                        "preservation_tags": [self.tag.id],
+                        "historical_overview": "Landmark created during simulated M2M failure to verify atomic rollback.",
+                        "is_published": "on",
+                    },
+                )
+        self.assertFalse(HeritageSite.objects.filter(name="Atomic Rollback Landmark").exists())
+
 

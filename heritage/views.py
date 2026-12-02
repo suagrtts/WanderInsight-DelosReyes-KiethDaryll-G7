@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
@@ -165,16 +166,25 @@ def site_create(request):
     if request.method == "POST":
         form = HeritageSiteForm(request.POST, request.FILES)
         if form.is_valid():
-            site = form.save(commit=False)
-            site.created_by = request.user
-            site.save()
-            form.save_m2m()
-            messages.success(
-                request,
-                f'Heritage site "{site.name}" has been registered in {site.district.name}.',
-            )
-            return redirect("heritage:site_detail", slug=site.slug)
-        messages.error(request, "Please correct the highlighted validation errors below.")
+            try:
+                with transaction.atomic():
+                    site = form.save(commit=False)
+                    site.created_by = request.user
+                    site.save()
+                    form.save_m2m()
+            except IntegrityError:
+                messages.error(
+                    request,
+                    "A heritage site with this name already exists in the selected district.",
+                )
+            else:
+                messages.success(
+                    request,
+                    f'Heritage site "{site.name}" has been registered in {site.district.name}.',
+                )
+                return redirect("heritage:site_detail", slug=site.slug)
+        else:
+            messages.error(request, "Please correct the highlighted validation errors below.")
     else:
         form = HeritageSiteForm()
 
@@ -194,15 +204,26 @@ def site_update(request, slug):
     site = get_object_or_404(HeritageSite, slug=slug)
     if not site.can_manage(request.user):
         messages.error(request, "You can only edit heritage sites that you registered.")
+        if not site.is_published:
+            return redirect("heritage:site_list")
         return redirect("heritage:site_detail", slug=site.slug)
 
     if request.method == "POST":
         form = HeritageSiteForm(request.POST, request.FILES, instance=site)
         if form.is_valid():
-            updated_site = form.save()
-            messages.success(request, f'Changes to "{updated_site.name}" have been saved.')
-            return redirect("heritage:site_detail", slug=updated_site.slug)
-        messages.error(request, "Please correct the highlighted validation errors below.")
+            try:
+                with transaction.atomic():
+                    updated_site = form.save()
+            except IntegrityError:
+                messages.error(
+                    request,
+                    "Could not save changes because a heritage site with that name already exists in this district.",
+                )
+            else:
+                messages.success(request, f'Changes to "{updated_site.name}" have been saved.')
+                return redirect("heritage:site_detail", slug=updated_site.slug)
+        else:
+            messages.error(request, "Please correct the highlighted validation errors below.")
     else:
         form = HeritageSiteForm(instance=site)
 
@@ -226,11 +247,14 @@ def site_delete(request, slug):
     )
     if not site.can_manage(request.user):
         messages.error(request, "You can only delete heritage sites that you registered.")
+        if not site.is_published:
+            return redirect("heritage:site_list")
         return redirect("heritage:site_detail", slug=site.slug)
 
     if request.method == "POST":
         site_name = site.name
-        site.delete()
+        with transaction.atomic():
+            site.delete()
         messages.success(request, f'Heritage site "{site_name}" has been removed from the registry.')
         return redirect("heritage:site_list")
 
@@ -314,6 +338,8 @@ def log_create(request, slug=None):
         locked_site = get_object_or_404(HeritageSite, slug=slug)
         if not locked_site.can_manage(request.user):
             messages.error(request, "You can only log visitation for heritage sites that you manage.")
+            if not locked_site.is_published:
+                return redirect("heritage:site_list")
             return redirect("heritage:site_detail", slug=locked_site.slug)
 
     manageable_sites = (
@@ -331,21 +357,30 @@ def log_create(request, slug=None):
     if request.method == "POST":
         form = VisitationLogForm(request.POST, user=request.user, locked_site=locked_site)
         if form.is_valid():
-            log = form.save(commit=False)
-            log.recorded_by = request.user
-            log.save()
-            if log.total_visitors > log.site.daily_capacity:
-                messages.warning(
+            try:
+                with transaction.atomic():
+                    log = form.save(commit=False)
+                    log.recorded_by = request.user
+                    log.save()
+            except IntegrityError:
+                messages.error(
                     request,
-                    f'Recorded {log.total_visitors} visitors, exceeding {log.site.name}\'s '
-                    f'recommended daily conservation capacity ({log.site.daily_capacity}).',
+                    "A visitation log for this site and date already exists (BR-04), or violated a data constraint.",
                 )
-            messages.success(
-                request,
-                f'Visitation log saved for "{log.site.name}" ({log.visit_date:%b %d, %Y} · {log.total_visitors} visitors).',
-            )
-            return redirect("heritage:site_detail", slug=log.site.slug)
-        messages.error(request, "Please resolve the visitation validation errors below.")
+            else:
+                if log.total_visitors > log.site.daily_capacity:
+                    messages.warning(
+                        request,
+                        f'Recorded {log.total_visitors} visitors, exceeding {log.site.name}\'s '
+                        f'recommended daily conservation capacity ({log.site.daily_capacity}).',
+                    )
+                messages.success(
+                    request,
+                    f'Visitation log saved for "{log.site.name}" ({log.visit_date:%b %d, %Y} · {log.total_visitors} visitors).',
+                )
+                return redirect("heritage:site_detail", slug=log.site.slug)
+        else:
+            messages.error(request, "Please resolve the visitation validation errors below.")
     else:
         form = VisitationLogForm(user=request.user, locked_site=locked_site)
 
@@ -366,24 +401,35 @@ def log_update(request, pk):
     log = get_object_or_404(VisitationLog.objects.select_related("site", "recorded_by"), pk=pk)
     if not log.can_manage(request.user):
         messages.error(request, "You do not have permission to edit that visitation log.")
+        if not log.site.is_published:
+            return redirect("heritage:log_list")
         return redirect("heritage:site_detail", slug=log.site.slug)
 
     if request.method == "POST":
         form = VisitationLogForm(request.POST, instance=log, user=request.user)
         if form.is_valid():
-            updated_log = form.save()
-            if updated_log.total_visitors > updated_log.site.daily_capacity:
-                messages.warning(
+            try:
+                with transaction.atomic():
+                    updated_log = form.save()
+            except IntegrityError:
+                messages.error(
                     request,
-                    f'Recorded {updated_log.total_visitors} visitors, exceeding {updated_log.site.name}\'s '
-                    f'recommended daily conservation capacity ({updated_log.site.daily_capacity}).',
+                    "Could not update visitation log due to a duplicate site/date entry (BR-04) or data constraint.",
                 )
-            messages.success(
-                request,
-                f'Visitation log for "{updated_log.site.name}" ({updated_log.visit_date:%b %d, %Y}) updated.',
-            )
-            return redirect("heritage:site_detail", slug=updated_log.site.slug)
-        messages.error(request, "Please resolve the visitation validation errors below.")
+            else:
+                if updated_log.total_visitors > updated_log.site.daily_capacity:
+                    messages.warning(
+                        request,
+                        f'Recorded {updated_log.total_visitors} visitors, exceeding {updated_log.site.name}\'s '
+                        f'recommended daily conservation capacity ({updated_log.site.daily_capacity}).',
+                    )
+                messages.success(
+                    request,
+                    f'Visitation log for "{updated_log.site.name}" ({updated_log.visit_date:%b %d, %Y}) updated.',
+                )
+                return redirect("heritage:site_detail", slug=updated_log.site.slug)
+        else:
+            messages.error(request, "Please resolve the visitation validation errors below.")
     else:
         form = VisitationLogForm(instance=log, user=request.user)
 
@@ -405,13 +451,16 @@ def log_delete(request, pk):
     log = get_object_or_404(VisitationLog.objects.select_related("site", "recorded_by"), pk=pk)
     if not log.can_manage(request.user):
         messages.error(request, "You do not have permission to delete that visitation log.")
+        if not log.site.is_published:
+            return redirect("heritage:log_list")
         return redirect("heritage:site_detail", slug=log.site.slug)
 
     if request.method == "POST":
         site_slug = log.site.slug
         site_name = log.site.name
         log_date = log.visit_date
-        log.delete()
+        with transaction.atomic():
+            log.delete()
         messages.success(
             request,
             f'Visitation log for "{site_name}" on {log_date:%b %d, %Y} has been deleted.',
@@ -443,6 +492,8 @@ def taxonomy_manage(request):
                 messages.success(request, f'Heritage category "{cat.name}" added to taxonomy.')
                 return redirect("heritage:taxonomy_manage")
             messages.error(request, "Could not add category. Please fix the errors below.")
+        else:
+            messages.error(request, "Invalid taxonomy action requested.")
 
     districts = District.objects.annotate(site_count=Count("sites")).order_by("name")
     categories = HeritageCategory.objects.annotate(site_count=Count("sites")).order_by("name")
