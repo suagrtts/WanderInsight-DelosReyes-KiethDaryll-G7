@@ -443,6 +443,8 @@ def taxonomy_manage(request):
                 messages.success(request, f'Heritage category "{cat.name}" added to taxonomy.')
                 return redirect("heritage:taxonomy_manage")
             messages.error(request, "Could not add category. Please fix the errors below.")
+        else:
+            messages.error(request, "Invalid taxonomy action requested.")
 
     districts = District.objects.annotate(site_count=Count("sites")).order_by("name")
     categories = HeritageCategory.objects.annotate(site_count=Count("sites")).order_by("name")
