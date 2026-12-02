@@ -101,19 +101,6 @@ button:focus-visible,
   );
 }
 
-/* Live Telemetry Coordinate Pill in Navbar */
-.wi-telemetry-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: #EAE3D5;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(200, 146, 46, 0.35);
-  border-radius: 999px;
-  padding: 0.25rem 0.7rem;
-}
 .wi-footer {
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(10px);

@@ -102,13 +102,6 @@
 
       document.documentElement.style.setProperty("--cursor-x", e.clientX + "px");
       document.documentElement.style.setProperty("--cursor-y", e.clientY + "px");
-
-      const pill = document.getElementById("wi-coords-live");
-      if (pill) {
-        const lat = (10.28 + ((1 - e.clientY / window.innerHeight) - 0.5) * 0.45).toFixed(4);
-        const lng = (123.90 + ((e.clientX / window.innerWidth) - 0.5) * 0.45).toFixed(4);
-        pill.textContent = lat + "°N, " + lng + "°E";
-      }
     });
 
     window.addEventListener("pointerdown", function (e) {

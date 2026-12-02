@@ -50,12 +50,6 @@
           {% endif %}
         </ul>
         <ul class="navbar-nav align-items-xl-center">
-          <li class="nav-item d-none d-xxl-flex align-items-center me-2">
-            <span class="wi-telemetry-pill ua-trigger" title="Move or click anywhere on the background to send a geospatial wave">
-              <span class="ua-icon" data-ua="activity" data-ua-interaction="loop" data-ua-size="16" style="color: #4ADE80;"></span>
-              <span id="wi-coords-live">10.2935°N, 123.9018°E</span>
-            </span>
-          </li>
           {% if user.is_authenticated %}
             <li class="nav-item me-xl-2"><span class="badge role-badge role-{{ user.role|lower }}">{{ user.get_role_display }}</span></li>
             <li class="nav-item dropdown">
