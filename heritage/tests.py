@@ -492,3 +492,94 @@ class VisitationLogVerticalSliceTests(TestCase):
             self.site_a.gallery_image_urls,
         )
         self.assertIn(self.site_a.resolved_image_url, self.site_a.gallery_image_urls)
+
+
+class LandingPageTests(TestCase):
+    def setUp(self):
+        self.curator = User.objects.create_user(
+            username="landing_curator",
+            email="landing_curator@example.com",
+            password="StrongPassword123!",
+            role=User.Role.CURATOR,
+        )
+        self.viewer = User.objects.create_user(
+            username="landing_viewer",
+            email="landing_viewer@example.com",
+            password="StrongPassword123!",
+            role=User.Role.VIEWER,
+        )
+        self.district = District.objects.create(
+            name="Downtown Cebu",
+            zone=District.Zone.METRO_CEBU,
+        )
+        self.category = HeritageCategory.objects.create(
+            code="HIST_SHRINE",
+            name="Historic Shrine",
+        )
+        self.published_site = HeritageSite.objects.create(
+            name="Basilica Minore del Santo Nino",
+            district=self.district,
+            category=self.category,
+            created_by=self.curator,
+            municipality="Cebu City",
+            established_year=1565,
+            latitude=Decimal("10.29420"),
+            longitude=Decimal("123.90210"),
+            daily_capacity=5000,
+            historical_overview="Oldest Roman Catholic church established in the Philippines in 1565.",
+            is_published=True,
+        )
+        self.draft_site = HeritageSite.objects.create(
+            name="Unpublished Draft Site",
+            district=self.district,
+            category=self.category,
+            created_by=self.curator,
+            municipality="Cebu City",
+            established_year=1800,
+            latitude=Decimal("10.30000"),
+            longitude=Decimal("123.90000"),
+            daily_capacity=300,
+            historical_overview="Internal curator draft site that must remain hidden on the public landing page.",
+            is_published=False,
+        )
+        VisitationLog.objects.create(
+            site=self.published_site,
+            recorded_by=self.curator,
+            visit_date=timezone.localdate() - timedelta(days=2),
+            local_visitors=120,
+            domestic_visitors=80,
+            foreign_visitors=50,
+            total_visitors=250,
+            weather_condition=VisitationLog.WeatherCondition.SUNNY,
+        )
+
+    def test_anonymous_landing_renders_3d_globe_charts_and_published_sites_only(self):
+        resp = self.client.get(reverse("landing"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="wi-three-canvas"')
+        self.assertContains(resp, 'id="wi-bg-canvas"')
+        self.assertContains(resp, 'id="wi-visitation-chart"')
+        self.assertContains(resp, 'id="wi-demographic-chart"')
+        self.assertContains(resp, "landing.js")
+        self.assertContains(resp, "Get Started Free")
+        self.assertContains(resp, "Basilica Minore del Santo Nino")
+        self.assertNotContains(resp, "Unpublished Draft Site")
+        self.assertEqual(resp.context["published_site_count"], 1)
+        self.assertEqual(resp.context["analytics"]["total_visitors"], 250)
+
+    def test_authenticated_landing_shows_dashboard_cta(self):
+        self.client.login(username="landing_viewer", password="StrongPassword123!")
+        resp = self.client.get(reverse("landing"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Open My Dashboard")
+        self.assertContains(resp, "Browse Heritage Sites")
+        self.assertContains(resp, reverse("heritage:site_detail", args=[self.published_site.slug]))
+
+    def test_landing_handles_empty_published_catalog_gracefully(self):
+        HeritageSite.objects.all().delete()
+        resp = self.client.get(reverse("landing"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Heritage Registry Ready")
+        self.assertEqual(resp.context["published_site_count"], 0)
+        self.assertEqual(resp.context["analytics"]["total_visitors"], 0)
+
