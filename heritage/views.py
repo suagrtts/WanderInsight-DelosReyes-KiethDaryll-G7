@@ -14,6 +14,40 @@ from .forms import DistrictForm, HeritageCategoryForm, HeritageSiteForm, Visitat
 from .models import District, HeritageCategory, HeritageSite, VisitationLog
 
 
+def landing_view(request):
+    """Public WanderInsight landing page with live published landmark showcase and corridor analytics."""
+    published_sites = (
+        HeritageSite.objects.filter(is_published=True)
+        .select_related("district", "category")
+        .prefetch_related("preservation_tags")
+        .annotate(
+            total_visitors_sum=Coalesce(Sum("visitation_logs__total_visitors"), 0),
+            logs_recorded=Count("visitation_logs", distinct=True),
+        )
+        .order_by("-total_visitors_sum", "name")
+    )
+    featured_sites = list(published_sites[:6])
+    public_logs = VisitationLog.objects.filter(site__is_published=True)
+    analytics = build_visitation_analytics(public_logs)
+
+    district_filters = list(
+        District.objects.filter(sites__is_published=True)
+        .distinct()
+        .order_by("name")
+    )
+
+    context = {
+        "featured_sites": featured_sites,
+        "district_filters": district_filters,
+        "published_site_count": published_sites.count(),
+        "district_count": District.objects.count(),
+        "category_count": HeritageCategory.objects.count(),
+        "curator_count": User.objects.filter(role=User.Role.CURATOR).count(),
+        "analytics": analytics,
+    }
+    return render(request, "landing.html", context)
+
+
 @login_required
 def site_list(request):
     """Role-aware Heritage Site Registry with search, taxonomy filters, and visitor totals (SDD F-02)."""
