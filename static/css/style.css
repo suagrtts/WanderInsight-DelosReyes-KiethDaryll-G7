@@ -105,6 +105,23 @@ button:focus-visible,
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(10px);
 }
+.wi-footer-toggle {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0.15rem 0.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wi-ink-muted);
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+.wi-footer-toggle:hover,
+.wi-footer-toggle:focus-visible {
+  color: var(--wi-primary);
+}
 
 h1, h2, h3, .serif-heading {
   font-family: var(--font-serif);

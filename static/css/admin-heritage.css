@@ -213,6 +213,28 @@ table td {
   background: rgba(200, 146, 46, 0.08);
 }
 
+.wi-footer-toggle {
+  appearance: none;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0.15rem 0.25rem !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wi-ink-muted) !important;
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+.wi-footer-toggle:hover,
+.wi-footer-toggle:focus-visible {
+  color: var(--wi-primary) !important;
+}
+
 #user-tools {
   display: flex;
   align-items: center;

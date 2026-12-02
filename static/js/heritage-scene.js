@@ -116,6 +116,7 @@
     if (toggleBtn) {
       toggleBtn.addEventListener("click", function () {
         paused = !paused;
+        toggleBtn.setAttribute("aria-pressed", paused ? "true" : "false");
         const lbl = document.getElementById("wi-bg-toggle-label");
         if (lbl) lbl.textContent = paused ? "Resume 3D" : "Pause 3D";
       });
