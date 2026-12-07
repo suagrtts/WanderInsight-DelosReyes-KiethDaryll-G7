@@ -1,10 +1,8 @@
 /**
- * WanderInsight — Full-Viewport Interactive Three.js Background + Standalone 3D Holographic Globe
- * 1) #wi-bg-canvas: Full-window interactive 3D topographic terrain mesh + heritage constellation
- *    that ripples around the mouse cursor and emits shockwaves on click.
- * 2) #wi-three-canvas: Standalone free-floating 3D Holographic Globe (not clipped inside a box)
- *    with GLSL Fresnel + scanline shader, Fibonacci lattice, geodesic telemetry arcs, pulsing
- *    Cebu landmark beacons, and interactive click-and-drag 360° orbit rotation.
+ * WanderInsight — Standalone 3D Earth Globe & Interactive Card Tilt
+ * 1) #wi-three-canvas: Standalone free-floating 3D Earth Globe with procedural GLSL shader,
+ *    drifting cloud layer, atmosphere rim, pulsing Cebu landmark beacons, and 360° drag rotation.
+ * 2) Interactive perspective glare & tilt on KPI and featured cards.
  */
 (function () {
   const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -14,203 +12,7 @@
   });
 
   /* ==========================================================================
-   * 1. FULL-VIEWPORT INTERACTIVE 3D BACKGROUND (#wi-bg-canvas)
-   * ========================================================================== */
-  function initInteractiveBackground() {
-    const host = document.getElementById("wi-bg-canvas");
-    if (!host || typeof THREE === "undefined") return;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 120);
-    camera.position.set(0, 5.2, 13.5);
-    camera.lookAt(0, 0, 0);
-
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.domElement.setAttribute("role", "img");
-    renderer.domElement.setAttribute("aria-label", "Interactive 3D topographic wave and heritage constellation background");
-    host.replaceChildren(renderer.domElement);
-
-    const world = new THREE.Group();
-    scene.add(world);
-
-    const cols = 46;
-    const rows = 28;
-    const planeGeo = new THREE.PlaneGeometry(34, 20, cols, rows);
-    planeGeo.rotateX(-Math.PI / 2.25);
-
-    const posAttr = planeGeo.attributes.position;
-    for (let i = 0; i < posAttr.count; i++) {
-      const x = posAttr.getX(i);
-      const z = posAttr.getZ(i);
-      posAttr.setY(i, Math.sin(x * 0.35) * Math.cos(z * 0.35) * 0.45);
-    }
-
-    const terrainMat = new THREE.MeshBasicMaterial({
-      color: 0xc8922e,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.16,
-    });
-    const terrain = new THREE.Mesh(planeGeo, terrainMat);
-    terrain.position.y = -3.2;
-    world.add(terrain);
-
-    const nodeCount = 42;
-    const nodes = [];
-    const nodeGeo = new THREE.SphereGeometry(0.075, 10, 10);
-    const nodeMatGold = new THREE.MeshBasicMaterial({ color: 0xc8922e, transparent: true, opacity: 0.65 });
-    const nodeMatTerra = new THREE.MeshBasicMaterial({ color: 0x8c3b1a, transparent: true, opacity: 0.55 });
-
-    for (let i = 0; i < nodeCount; i++) {
-      const mesh = new THREE.Mesh(nodeGeo, i % 3 === 0 ? nodeMatTerra : nodeMatGold);
-      mesh.position.set(
-        (Math.random() - 0.5) * 24,
-        (Math.random() - 0.2) * 10,
-        (Math.random() - 0.5) * 10
-      );
-      mesh.userData = {
-        vx: (Math.random() - 0.5) * 0.012,
-        vy: (Math.random() - 0.5) * 0.01,
-        vz: (Math.random() - 0.5) * 0.008,
-      };
-      world.add(mesh);
-      nodes.push(mesh);
-    }
-
-    const maxSegments = nodeCount * 6;
-    const linePositions = new Float32Array(maxSegments * 6);
-    const lineGeo = new THREE.BufferGeometry();
-    lineGeo.setAttribute("position", new THREE.BufferAttribute(linePositions, 3));
-    const lineMat = new THREE.LineBasicMaterial({
-      color: 0xc8922e,
-      transparent: true,
-      opacity: 0.14,
-    });
-    const constellationLines = new THREE.LineSegments(lineGeo, lineMat);
-    world.add(constellationLines);
-
-    const mouse = { x: 0, y: 0, worldX: 0, worldZ: 0 };
-    const ripples = [];
-
-    window.addEventListener("pointermove", function (e) {
-      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      mouse.worldX = mouse.x * 13;
-      mouse.worldZ = -mouse.y * 7;
-
-      document.documentElement.style.setProperty("--cursor-x", e.clientX + "px");
-      document.documentElement.style.setProperty("--cursor-y", e.clientY + "px");
-    });
-
-    window.addEventListener("pointerdown", function (e) {
-      const rx = ((e.clientX / window.innerWidth) * 2 - 1) * 13;
-      const rz = -(-(e.clientY / window.innerHeight) * 2 + 1) * 7;
-      ripples.push({ x: rx, z: rz, age: 0 });
-      if (ripples.length > 4) ripples.shift();
-    });
-
-    let paused = false;
-    const toggleBtn = document.getElementById("wi-bg-toggle");
-    if (toggleBtn) {
-      toggleBtn.addEventListener("click", function () {
-        paused = !paused;
-        toggleBtn.setAttribute("aria-pressed", paused ? "true" : "false");
-        const lbl = document.getElementById("wi-bg-toggle-label");
-        if (lbl) lbl.textContent = paused ? "Resume 3D" : "Pause 3D";
-      });
-    }
-
-    renderer.render(scene, camera);
-    if (reduceMotion) return;
-
-    let clock = 0;
-    function animateBg() {
-      requestAnimationFrame(animateBg);
-      if (paused) return;
-      clock += 0.018;
-
-      for (let i = 0; i < posAttr.count; i++) {
-        const vx = posAttr.getX(i);
-        const vz = posAttr.getZ(i);
-        let wave =
-          Math.sin(vx * 0.35 + clock) * 0.35 +
-          Math.cos(vz * 0.4 + clock * 0.8) * 0.3;
-
-        const dx = vx - mouse.worldX;
-        const dz = vz - mouse.worldZ;
-        const dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 5.5) {
-          wave += Math.cos((dist / 5.5) * (Math.PI / 2)) * 1.05;
-        }
-
-        for (let r = 0; r < ripples.length; r++) {
-          const rp = ripples[r];
-          const rdx = vx - rp.x;
-          const rdz = vz - rp.z;
-          const rDist = Math.sqrt(rdx * rdx + rdz * rdz);
-          const ringRadius = rp.age * 9.0;
-          const band = Math.abs(rDist - ringRadius);
-          if (band < 1.6) {
-            wave += Math.sin((1 - band / 1.6) * Math.PI) * (1 - rp.age) * 1.45;
-          }
-        }
-        posAttr.setY(i, wave);
-      }
-      posAttr.needsUpdate = true;
-
-      for (let r = ripples.length - 1; r >= 0; r--) {
-        ripples[r].age += 0.016;
-        if (ripples[r].age >= 1) ripples.splice(r, 1);
-      }
-
-      let segIdx = 0;
-      for (let i = 0; i < nodeCount; i++) {
-        const n = nodes[i];
-        n.position.x += n.userData.vx;
-        n.position.y += n.userData.vy;
-        n.position.z += n.userData.vz;
-
-        if (Math.abs(n.position.x) > 13) n.userData.vx *= -1;
-        if (n.position.y > 6 || n.position.y < -2.5) n.userData.vy *= -1;
-        if (Math.abs(n.position.z) > 6) n.userData.vz *= -1;
-
-        for (let j = i + 1; j < nodeCount; j++) {
-          if (segIdx >= maxSegments) break;
-          const m = nodes[j];
-          const d = n.position.distanceTo(m.position);
-          if (d < 4.2) {
-            const base = segIdx * 6;
-            linePositions[base] = n.position.x;
-            linePositions[base + 1] = n.position.y;
-            linePositions[base + 2] = n.position.z;
-            linePositions[base + 3] = m.position.x;
-            linePositions[base + 4] = m.position.y;
-            linePositions[base + 5] = m.position.z;
-            segIdx++;
-          }
-        }
-      }
-      lineGeo.setDrawRange(0, segIdx * 2);
-      lineGeo.attributes.position.needsUpdate = true;
-
-      world.rotation.y += (mouse.x * 0.14 - world.rotation.y) * 0.04;
-      world.rotation.x += (-mouse.y * 0.06 - world.rotation.x) * 0.04;
-
-      renderer.render(scene, camera);
-    }
-    animateBg();
-
-    window.addEventListener("resize", function () {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-  }
-
-  /* ==========================================================================
-   * 2. STANDALONE REALISTIC 3D EARTH GLOBE (#wi-three-canvas)
+   * 1. STANDALONE REALISTIC 3D EARTH GLOBE (#wi-three-canvas)
    *    Free-floating realistic 3D planet with deep ocean, green continents,
    *    elevated highland relief, specular water reflections, soft drifting
    *    cloud layer, sky-blue atmosphere rim, Cebu heritage landmark pins,
@@ -497,7 +299,7 @@
   }
 
   /* ==========================================================================
-   * 3. 3D PERSPECTIVE CARD GLARE & TILT ON INTERACTIVE CARDS
+   * 2. 3D PERSPECTIVE CARD GLARE & TILT ON INTERACTIVE CARDS
    * ========================================================================== */
   function initInteractiveCards() {
     if (reduceMotion) return;
@@ -521,7 +323,6 @@
   }
 
   function boot() {
-    initInteractiveBackground();
     initHeroGlobe();
     initInteractiveCards();
   }

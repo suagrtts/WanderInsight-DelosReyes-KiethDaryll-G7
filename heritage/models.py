@@ -168,12 +168,16 @@ class HeritageSite(models.Model):
             ),
         ]
 
+    RESERVED_SLUGS = {"new", "edit", "delete", "logs"}
+
     def _generate_unique_slug(self):
         base_slug = slugify(self.name)[:160] or "heritage-site"
+        if base_slug in self.RESERVED_SLUGS:
+            base_slug = f"{base_slug}-site"
         candidate = base_slug
         counter = 2
         qs = HeritageSite.objects.exclude(pk=self.pk)
-        while qs.filter(slug=candidate).exists():
+        while candidate in self.RESERVED_SLUGS or qs.filter(slug=candidate).exists():
             candidate = f"{base_slug}-{counter}"
             counter += 1
         return candidate
@@ -253,18 +257,21 @@ class VisitationLog(models.Model):
     )
     local_visitors = models.PositiveIntegerField(
         default=0,
+        validators=[MaxValueValidator(1_000_000)],
         help_text="Cebu local residents.",
     )
     domestic_visitors = models.PositiveIntegerField(
         default=0,
+        validators=[MaxValueValidator(1_000_000)],
         help_text="Visitors from other Philippine provinces.",
     )
     foreign_visitors = models.PositiveIntegerField(
         default=0,
+        validators=[MaxValueValidator(1_000_000)],
         help_text="International tourists.",
     )
     total_visitors = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)],
+        validators=[MinValueValidator(1), MaxValueValidator(3_000_000)],
         help_text="Must equal Local + Domestic + Foreign visitors (BR-01).",
     )
     weather_condition = models.CharField(
@@ -307,15 +314,12 @@ class VisitationLog(models.Model):
         ]
 
     def can_manage(self, user):
-        """Curators can only modify logs they recorded on their own sites; Admins can manage all."""
+        """Curators can only modify logs on sites currently under their custodianship; Admins manage all (ISS-05)."""
         if not user or not user.is_authenticated:
             return False
         if user.is_admin_role:
             return True
-        return bool(
-            user.is_curator
-            and (self.recorded_by_id == user.id or self.site.created_by_id == user.id)
-        )
+        return bool(user.is_curator and self.site.created_by_id == user.id)
 
     def __str__(self):
         return f"{self.site.name} · {self.visit_date} ({self.total_visitors} visitors)"

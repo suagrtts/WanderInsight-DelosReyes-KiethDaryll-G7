@@ -81,46 +81,9 @@ button:focus-visible,
   outline-color: var(--wi-gold);
 }
 
-/* Full-Viewport Interactive 3D Background Canvas & Cursor Spotlight */
-.wi-bg-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-.wi-cursor-spotlight {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: radial-gradient(
-    520px circle at var(--cursor-x) var(--cursor-y),
-    rgba(200, 146, 46, 0.14),
-    rgba(140, 59, 26, 0.05) 40%,
-    transparent 75%
-  );
-}
-
 .wi-footer {
   background: rgba(255, 255, 255, 0.78);
   backdrop-filter: blur(10px);
-}
-.wi-footer-toggle {
-  appearance: none;
-  background: transparent;
-  border: 0;
-  padding: 0.15rem 0.25rem;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--wi-ink-muted);
-  cursor: pointer;
-  transition: color 0.18s ease;
-}
-.wi-footer-toggle:hover,
-.wi-footer-toggle:focus-visible {
-  color: var(--wi-primary);
 }
 
 h1, h2, h3, .serif-heading {

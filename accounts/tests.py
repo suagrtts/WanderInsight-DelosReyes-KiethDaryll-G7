@@ -160,7 +160,7 @@ class AdminPortalStylingTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "admin-heritage.css")
         self.assertContains(resp, 'id="wi-three-canvas"')
-        self.assertContains(resp, 'id="wi-bg-canvas"')
+        self.assertNotContains(resp, 'id="wi-bg-canvas"')
         self.assertContains(resp, 'data-ua="shield"')
 
     def test_admin_index_renders_kpis_charts_and_3d_globe(self):
