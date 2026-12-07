@@ -8,7 +8,6 @@ from django.db.models import Count, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
 
 from heritage.analytics import build_visitation_analytics
 from heritage.models import District, HeritageSite, VisitationLog
@@ -79,8 +78,23 @@ class UserLoginView(LoginView):
         return super().form_invalid(form)
 
 
-@require_POST
 def logout_view(request):
+    if request.method != "POST":
+        response = render(
+            request,
+            "403.html",
+            {
+                "error_badge": "HTTP 405 · METHOD NOT ALLOWED",
+                "error_heading": "Use the Log Out Button",
+                "error_message": (
+                    "For your account security, logging out requires a verified POST request. "
+                    "Please use the Log out button in the navigation menu."
+                ),
+            },
+            status=405,
+        )
+        response["Allow"] = "POST"
+        return response
     logout(request)
     messages.info(request, "You have been logged out.")
     return redirect("accounts:login")
