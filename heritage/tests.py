@@ -568,7 +568,7 @@ class LandingPageTests(TestCase):
         resp = self.client.get(reverse("landing"))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'id="wi-three-canvas"')
-        self.assertContains(resp, 'id="wi-bg-canvas"')
+        self.assertNotContains(resp, 'id="wi-bg-canvas"')
         self.assertContains(resp, 'id="wi-visitation-chart"')
         self.assertContains(resp, 'id="wi-demographic-chart"')
         self.assertContains(resp, "landing.js")
