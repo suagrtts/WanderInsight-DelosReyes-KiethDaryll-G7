@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from PIL import Image, UnidentifiedImageError
 
 from .models import User
 
@@ -28,6 +29,12 @@ class RegistrationForm(StyledFormMixin, UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
         fields = ("username", "first_name", "last_name", "email", "role")
+
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("A user with that username already exists.")
+        return username
 
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
@@ -73,6 +80,12 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
         self.fields["last_name"].required = True
         self.fields["email"].required = True
 
+    def clean_username(self):
+        username = (self.cleaned_data.get("username") or "").strip()
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("A user with that username already exists.")
+        return username
+
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
@@ -85,8 +98,16 @@ class ProfileForm(StyledFormMixin, forms.ModelForm):
             max_bytes = 2 * 1024 * 1024  # 2 MB
             if photo.size > max_bytes:
                 raise forms.ValidationError("Profile photo must be 2 MB or smaller.")
-            content_type = getattr(photo, "content_type", None)
-            allowed_types = {"image/jpeg", "image/png", "image/webp", "image/gif"}
-            if content_type and content_type not in allowed_types:
-                raise forms.ValidationError("Upload a valid JPEG, PNG, WebP, or GIF image.")
+            allowed_formats = {"JPEG", "PNG", "WEBP", "GIF"}
+            if hasattr(photo, "file"):
+                try:
+                    pos = photo.file.tell() if hasattr(photo.file, "tell") else None
+                    with Image.open(photo.file) as img:
+                        detected_format = (img.format or "").upper()
+                    if pos is not None and hasattr(photo.file, "seek"):
+                        photo.file.seek(pos)
+                except (UnidentifiedImageError, OSError):
+                    raise forms.ValidationError("Upload a valid JPEG, PNG, WebP, or GIF image.")
+                if detected_format not in allowed_formats:
+                    raise forms.ValidationError("Upload a valid JPEG, PNG, WebP, or GIF image.")
         return photo

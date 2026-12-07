@@ -15,6 +15,34 @@ from .forms import DistrictForm, HeritageCategoryForm, HeritageSiteForm, Visitat
 from .models import District, HeritageCategory, HeritageSite, VisitationLog
 
 
+def _clean_query_text(raw):
+    """Strip NUL bytes and outer whitespace from GET query parameters (ISS-09)."""
+    return (raw or "").replace("\x00", "").strip()
+
+
+def _safe_positive_int(raw):
+    """Parse strictly ASCII positive integers from query params without crashing on superscripts (ISS-08)."""
+    cleaned = _clean_query_text(raw)
+    if cleaned and cleaned.isascii() and cleaned.isdigit():
+        try:
+            val = int(cleaned)
+            return val if val > 0 else None
+        except ValueError:
+            return None
+    return None
+
+
+def _safe_parse_date(raw):
+    """Parse YYYY-MM-DD safely without raising ValueError on impossible calendar dates (ISS-07)."""
+    cleaned = _clean_query_text(raw)
+    if not cleaned:
+        return None
+    try:
+        return parse_date(cleaned)
+    except ValueError:
+        return None
+
+
 def landing_view(request):
     """Public WanderInsight landing page with live published landmark showcase and corridor analytics."""
     published_sites = (
@@ -80,10 +108,10 @@ def site_list(request):
         )
     )
 
-    q = (request.GET.get("q") or "").strip()
-    district_id = (request.GET.get("district") or "").strip()
-    category_id = (request.GET.get("category") or "").strip()
-    status = (request.GET.get("status") or "").strip()
+    q = _clean_query_text(request.GET.get("q"))
+    district_id = _clean_query_text(request.GET.get("district"))
+    category_id = _clean_query_text(request.GET.get("category"))
+    status = _clean_query_text(request.GET.get("status"))
 
     if q:
         sites_qs = sites_qs.filter(
@@ -92,10 +120,12 @@ def site_list(request):
             | Q(custodian_organization__icontains=q)
             | Q(historical_overview__icontains=q)
         )
-    if district_id.isdigit():
-        sites_qs = sites_qs.filter(district_id=int(district_id))
-    if category_id.isdigit():
-        sites_qs = sites_qs.filter(category_id=int(category_id))
+    parsed_district_id = _safe_positive_int(district_id)
+    if parsed_district_id is not None:
+        sites_qs = sites_qs.filter(district_id=parsed_district_id)
+    parsed_category_id = _safe_positive_int(category_id)
+    if parsed_category_id is not None:
+        sites_qs = sites_qs.filter(category_id=parsed_category_id)
     if status in dict(HeritageSite.PreservationStatus.choices):
         sites_qs = sites_qs.filter(preservation_status=status)
 
@@ -270,31 +300,32 @@ def log_list(request):
         available_sites = HeritageSite.objects.all()
     else:
         logs_qs = VisitationLog.objects.select_related("site", "site__district", "recorded_by").filter(
-            Q(site__created_by=user) | Q(recorded_by=user)
+            site__created_by=user
         )
         available_sites = HeritageSite.objects.filter(created_by=user)
 
-    site_id = (request.GET.get("site") or "").strip()
-    weather = (request.GET.get("weather") or "").strip()
-    date_from = (request.GET.get("date_from") or "").strip()
-    date_to = (request.GET.get("date_to") or "").strip()
+    site_id = _clean_query_text(request.GET.get("site"))
+    weather = _clean_query_text(request.GET.get("weather"))
+    date_from = _clean_query_text(request.GET.get("date_from"))
+    date_to = _clean_query_text(request.GET.get("date_to"))
 
-    if site_id.isdigit():
-        logs_qs = logs_qs.filter(site_id=int(site_id))
+    parsed_site_id = _safe_positive_int(site_id)
+    if parsed_site_id is not None:
+        logs_qs = logs_qs.filter(site_id=parsed_site_id)
     if weather in dict(VisitationLog.WeatherCondition.choices):
         logs_qs = logs_qs.filter(weather_condition=weather)
 
     parsed_from = None
     parsed_to = None
     if date_from:
-        parsed_from = parse_date(date_from)
+        parsed_from = _safe_parse_date(date_from)
         if parsed_from is None:
             messages.warning(request, "Invalid 'From Date' filter ignored. Use YYYY-MM-DD format.")
             date_from = ""
         else:
             logs_qs = logs_qs.filter(visit_date__gte=parsed_from)
     if date_to:
-        parsed_to = parse_date(date_to)
+        parsed_to = _safe_parse_date(date_to)
         if parsed_to is None:
             messages.warning(request, "Invalid 'To Date' filter ignored. Use YYYY-MM-DD format.")
             date_to = ""
@@ -481,17 +512,29 @@ def taxonomy_manage(request):
         if form_kind == "district":
             district_form = DistrictForm(request.POST, prefix="dist")
             if district_form.is_valid():
-                district = district_form.save()
-                messages.success(request, f'District "{district.name}" added to taxonomy.')
-                return redirect("heritage:taxonomy_manage")
-            messages.error(request, "Could not add district. Please fix the errors below.")
+                try:
+                    with transaction.atomic():
+                        district = district_form.save()
+                except IntegrityError:
+                    messages.error(request, "A district with that name already exists.")
+                else:
+                    messages.success(request, f'District "{district.name}" added to taxonomy.')
+                    return redirect("heritage:taxonomy_manage")
+            else:
+                messages.error(request, "Could not add district. Please fix the errors below.")
         elif form_kind == "category":
             category_form = HeritageCategoryForm(request.POST, prefix="cat")
             if category_form.is_valid():
-                cat = category_form.save()
-                messages.success(request, f'Heritage category "{cat.name}" added to taxonomy.')
-                return redirect("heritage:taxonomy_manage")
-            messages.error(request, "Could not add category. Please fix the errors below.")
+                try:
+                    with transaction.atomic():
+                        cat = category_form.save()
+                except IntegrityError:
+                    messages.error(request, "A heritage category with that code or name already exists.")
+                else:
+                    messages.success(request, f'Heritage category "{cat.name}" added to taxonomy.')
+                    return redirect("heritage:taxonomy_manage")
+            else:
+                messages.error(request, "Could not add category. Please fix the errors below.")
         else:
             messages.error(request, "Invalid taxonomy action requested.")
 

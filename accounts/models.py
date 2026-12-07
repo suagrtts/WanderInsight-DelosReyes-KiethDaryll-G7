@@ -1,6 +1,18 @@
+import re
+
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
+
+
+def validate_contact_number(value):
+    """Ensure contact numbers include at least 7 numeric digits (ISS-11)."""
+    if not value:
+        return
+    digits = re.sub(r"\D", "", value)
+    if len(digits) < 7 or len(digits) > 15:
+        raise ValidationError("Enter a valid contact number with 7 to 15 digits.")
 
 
 class User(AbstractUser):
@@ -16,7 +28,10 @@ class User(AbstractUser):
     contact_number = models.CharField(
         max_length=20,
         blank=True,
-        validators=[RegexValidator(r"^\+?[0-9\- ]{7,20}$", "Enter a valid contact number.")],
+        validators=[
+            RegexValidator(r"^\+?[0-9\- ]{7,20}$", "Enter a valid contact number."),
+            validate_contact_number,
+        ],
     )
     organization = models.CharField(
         max_length=150, blank=True, help_text="Heritage site, office, or institution."
@@ -31,9 +46,10 @@ class User(AbstractUser):
         # Superusers created via createsuperuser are always Administrators.
         if self.is_superuser:
             self.role = self.Role.ADMIN
-        # Administrators can use the Django admin site for user management.
-        if self.role == self.Role.ADMIN:
             self.is_staff = True
+        else:
+            # Synchronize staff status on both promotion and demotion (ISS-01).
+            self.is_staff = self.role == self.Role.ADMIN
         super().save(*args, **kwargs)
 
     @property
