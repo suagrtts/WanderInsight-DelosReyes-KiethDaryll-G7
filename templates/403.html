@@ -8,14 +8,13 @@
     <div class="card wi-card shadow-sm border-0 overflow-hidden">
       <div class="card-body p-4 p-md-5 text-center">
         <span class="badge rounded-pill px-3 py-2 mb-3 mono-tag" style="background: rgba(180, 83, 9, 0.14); color: #92400E; letter-spacing: 0.08em;">
-          HTTP 403 · ACCESS RESTRICTED
+          {{ error_badge|default:"HTTP 403 · ACCESS RESTRICTED" }}
         </span>
         <h1 class="display-5 fw-bold mb-3" style="color: var(--wi-ink, #1E2421);">
-          Permission Denied
+          {{ error_heading|default:"Permission Denied" }}
         </h1>
         <p class="text-muted mb-4 mx-auto" style="max-width: 34rem;">
-          You do not have permission to view or modify this resource. Heritage site and visitation log modifications
-          are restricted to the assigned Curator or a System Administrator (BR-10).
+          {{ error_message|default:"You do not have permission to view or modify this resource. Heritage site and visitation log modifications are restricted to the assigned Curator or a System Administrator (BR-10)." }}
         </p>
         <div class="d-flex flex-wrap justify-content-center gap-2">
           {% if user.is_authenticated %}
