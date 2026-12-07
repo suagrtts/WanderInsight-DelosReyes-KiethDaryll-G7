@@ -314,15 +314,12 @@ class VisitationLog(models.Model):
         ]
 
     def can_manage(self, user):
-        """Curators can only modify logs they recorded on their own sites; Admins can manage all."""
+        """Curators can only modify logs on sites currently under their custodianship; Admins manage all (ISS-05)."""
         if not user or not user.is_authenticated:
             return False
         if user.is_admin_role:
             return True
-        return bool(
-            user.is_curator
-            and (self.recorded_by_id == user.id or self.site.created_by_id == user.id)
-        )
+        return bool(user.is_curator and self.site.created_by_id == user.id)
 
     def __str__(self):
         return f"{self.site.name} · {self.visit_date} ({self.total_visitors} visitors)"

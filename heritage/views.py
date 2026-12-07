@@ -270,7 +270,7 @@ def log_list(request):
         available_sites = HeritageSite.objects.all()
     else:
         logs_qs = VisitationLog.objects.select_related("site", "site__district", "recorded_by").filter(
-            Q(site__created_by=user) | Q(recorded_by=user)
+            site__created_by=user
         )
         available_sites = HeritageSite.objects.filter(created_by=user)
 
@@ -481,17 +481,29 @@ def taxonomy_manage(request):
         if form_kind == "district":
             district_form = DistrictForm(request.POST, prefix="dist")
             if district_form.is_valid():
-                district = district_form.save()
-                messages.success(request, f'District "{district.name}" added to taxonomy.')
-                return redirect("heritage:taxonomy_manage")
-            messages.error(request, "Could not add district. Please fix the errors below.")
+                try:
+                    with transaction.atomic():
+                        district = district_form.save()
+                except IntegrityError:
+                    messages.error(request, "A district with that name already exists.")
+                else:
+                    messages.success(request, f'District "{district.name}" added to taxonomy.')
+                    return redirect("heritage:taxonomy_manage")
+            else:
+                messages.error(request, "Could not add district. Please fix the errors below.")
         elif form_kind == "category":
             category_form = HeritageCategoryForm(request.POST, prefix="cat")
             if category_form.is_valid():
-                cat = category_form.save()
-                messages.success(request, f'Heritage category "{cat.name}" added to taxonomy.')
-                return redirect("heritage:taxonomy_manage")
-            messages.error(request, "Could not add category. Please fix the errors below.")
+                try:
+                    with transaction.atomic():
+                        cat = category_form.save()
+                except IntegrityError:
+                    messages.error(request, "A heritage category with that code or name already exists.")
+                else:
+                    messages.success(request, f'Heritage category "{cat.name}" added to taxonomy.')
+                    return redirect("heritage:taxonomy_manage")
+            else:
+                messages.error(request, "Could not add category. Please fix the errors below.")
         else:
             messages.error(request, "Invalid taxonomy action requested.")
 
