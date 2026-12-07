@@ -61,11 +61,6 @@
 <div class="wi-admin-footer-inner">
   <span>WanderInsight · Cultural Heritage Governance Console · Animated icons by <a href="https://useanimations.com" target="_blank" rel="noopener">useAnimations</a></span>
   <div style="display: inline-flex; align-items: center; gap: 0.75rem;">
-    <button id="wi-bg-toggle" type="button" class="wi-footer-toggle" aria-pressed="false">
-      <span class="ua-icon" data-ua="play-pause" data-ua-interaction="click-toggle" data-ua-size="14"></span>
-      <span id="wi-bg-toggle-label">Pause 3D</span>
-    </button>
-    <span style="opacity: 0.45;" aria-hidden="true">·</span>
     <span class="mono-tag">CSIT327 – G7 · CIT-U</span>
   </div>
 </div>
@@ -73,8 +68,6 @@
 
 {% block extrabody %}
 {{ block.super }}
-<div id="wi-bg-canvas" class="wi-bg-canvas" aria-hidden="true"></div>
-<div class="wi-cursor-spotlight" aria-hidden="true"></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" integrity="sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="https://cdn.jsdelivr.net/npm/lottie-web@5.13.0/build/player/lottie.min.js" integrity="sha384-vfy4Ln1gWZnGF5PKMEkqQ+kS3n2GAauccVbfcEDS59jQl6EbNsVVCHzSP0OtTpRC" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
