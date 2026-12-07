@@ -253,18 +253,21 @@ class VisitationLog(models.Model):
     )
     local_visitors = models.PositiveIntegerField(
         default=0,
+        validators=[MaxValueValidator(1_000_000)],
         help_text="Cebu local residents.",
     )
     domestic_visitors = models.PositiveIntegerField(
         default=0,
+        validators=[MaxValueValidator(1_000_000)],
         help_text="Visitors from other Philippine provinces.",
     )
     foreign_visitors = models.PositiveIntegerField(
         default=0,
+        validators=[MaxValueValidator(1_000_000)],
         help_text="International tourists.",
     )
     total_visitors = models.PositiveIntegerField(
-        validators=[MinValueValidator(1)],
+        validators=[MinValueValidator(1), MaxValueValidator(3_000_000)],
         help_text="Must equal Local + Domestic + Foreign visitors (BR-01).",
     )
     weather_condition = models.CharField(
