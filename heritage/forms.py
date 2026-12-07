@@ -264,10 +264,10 @@ class VisitationLogForm(HeritageFormMixin, forms.ModelForm):
         )
         widgets = {
             "visit_date": forms.DateInput(attrs={"type": "date"}),
-            "local_visitors": forms.NumberInput(attrs={"min": 0, "data-origin-part": "1"}),
-            "domestic_visitors": forms.NumberInput(attrs={"min": 0, "data-origin-part": "1"}),
-            "foreign_visitors": forms.NumberInput(attrs={"min": 0, "data-origin-part": "1"}),
-            "total_visitors": forms.NumberInput(attrs={"min": 1}),
+            "local_visitors": forms.NumberInput(attrs={"min": 0, "max": 1000000, "data-origin-part": "1"}),
+            "domestic_visitors": forms.NumberInput(attrs={"min": 0, "max": 1000000, "data-origin-part": "1"}),
+            "foreign_visitors": forms.NumberInput(attrs={"min": 0, "max": 1000000, "data-origin-part": "1"}),
+            "total_visitors": forms.NumberInput(attrs={"min": 1, "max": 3000000}),
             "special_event": forms.TextInput(
                 attrs={"placeholder": "e.g., Sinulog Heritage Walk / School Field Study"}
             ),
