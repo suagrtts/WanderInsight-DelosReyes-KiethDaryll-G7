@@ -168,12 +168,16 @@ class HeritageSite(models.Model):
             ),
         ]
 
+    RESERVED_SLUGS = {"new", "edit", "delete", "logs"}
+
     def _generate_unique_slug(self):
         base_slug = slugify(self.name)[:160] or "heritage-site"
+        if base_slug in self.RESERVED_SLUGS:
+            base_slug = f"{base_slug}-site"
         candidate = base_slug
         counter = 2
         qs = HeritageSite.objects.exclude(pk=self.pk)
-        while qs.filter(slug=candidate).exists():
+        while candidate in self.RESERVED_SLUGS or qs.filter(slug=candidate).exists():
             candidate = f"{base_slug}-{counter}"
             counter += 1
         return candidate
