@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.utils import timezone
+from PIL import Image, UnidentifiedImageError
 
 from .models import District, HeritageCategory, HeritageSite, PreservationTag, VisitationLog
 
@@ -136,9 +137,18 @@ class HeritageSiteForm(HeritageFormMixin, forms.ModelForm):
         if photo and hasattr(photo, "size"):
             if photo.size > 5 * 1024 * 1024:
                 raise forms.ValidationError("Landmark photograph must be 5 MB or smaller.")
-            content_type = getattr(photo, "content_type", None)
-            if content_type and content_type not in {"image/jpeg", "image/png", "image/webp"}:
-                raise forms.ValidationError("Upload a valid JPEG, PNG, or WebP photograph.")
+            allowed_formats = {"JPEG", "PNG", "WEBP"}
+            if hasattr(photo, "file"):
+                try:
+                    pos = photo.file.tell() if hasattr(photo.file, "tell") else None
+                    with Image.open(photo.file) as img:
+                        detected_format = (img.format or "").upper()
+                    if pos is not None and hasattr(photo.file, "seek"):
+                        photo.file.seek(pos)
+                except (UnidentifiedImageError, OSError):
+                    raise forms.ValidationError("Upload a valid JPEG, PNG, or WebP photograph.")
+                if detected_format not in allowed_formats:
+                    raise forms.ValidationError("Upload a valid JPEG, PNG, or WebP photograph.")
         return photo
 
     def clean_custodian_organization(self):
@@ -254,10 +264,10 @@ class VisitationLogForm(HeritageFormMixin, forms.ModelForm):
         )
         widgets = {
             "visit_date": forms.DateInput(attrs={"type": "date"}),
-            "local_visitors": forms.NumberInput(attrs={"min": 0, "data-origin-part": "1"}),
-            "domestic_visitors": forms.NumberInput(attrs={"min": 0, "data-origin-part": "1"}),
-            "foreign_visitors": forms.NumberInput(attrs={"min": 0, "data-origin-part": "1"}),
-            "total_visitors": forms.NumberInput(attrs={"min": 1}),
+            "local_visitors": forms.NumberInput(attrs={"min": 0, "max": 1000000, "data-origin-part": "1"}),
+            "domestic_visitors": forms.NumberInput(attrs={"min": 0, "max": 1000000, "data-origin-part": "1"}),
+            "foreign_visitors": forms.NumberInput(attrs={"min": 0, "max": 1000000, "data-origin-part": "1"}),
+            "total_visitors": forms.NumberInput(attrs={"min": 1, "max": 3000000}),
             "special_event": forms.TextInput(
                 attrs={"placeholder": "e.g., Sinulog Heritage Walk / School Field Study"}
             ),
