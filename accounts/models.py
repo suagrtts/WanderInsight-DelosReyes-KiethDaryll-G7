@@ -31,9 +31,10 @@ class User(AbstractUser):
         # Superusers created via createsuperuser are always Administrators.
         if self.is_superuser:
             self.role = self.Role.ADMIN
-        # Administrators can use the Django admin site for user management.
-        if self.role == self.Role.ADMIN:
             self.is_staff = True
+        else:
+            # Synchronize staff status on both promotion and demotion (ISS-01).
+            self.is_staff = self.role == self.Role.ADMIN
         super().save(*args, **kwargs)
 
     @property
