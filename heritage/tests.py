@@ -1,7 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
+import io
 from unittest.mock import patch
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
@@ -10,9 +12,11 @@ from django.test.utils import CaptureQueriesContext
 from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
+from accounts.forms import ProfileForm, RegistrationForm
 from accounts.models import User
-from wanderinsight.views import custom_403, custom_500
+from wanderinsight.views import custom_403, custom_500, custom_csrf_failure
 
 from .forms import HeritageSiteForm
 from .models import District, HeritageCategory, HeritageSite, PreservationTag, VisitationLog
@@ -1008,5 +1012,189 @@ class PD3HardeningTests(TestCase):
                     },
                 )
         self.assertFalse(HeritageSite.objects.filter(name="Atomic Rollback Landmark").exists())
+
+
+class PD4AuditFixesTests(TestCase):
+    """Regression suite verifying all PD3 live-audit findings (ISS-01 to ISS-12) resolved for PD4."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            username="pd4_admin",
+            email="pd4_admin@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.ADMIN,
+        )
+        self.curator_a = User.objects.create_user(
+            username="pd4_curator_a",
+            email="pd4_curator_a@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.CURATOR,
+        )
+        self.curator_b = User.objects.create_user(
+            username="pd4_curator_b",
+            email="pd4_curator_b@wanderinsight.ph",
+            password="StrongPassword123!",
+            role=User.Role.CURATOR,
+        )
+        self.district = District.objects.create(
+            name="Cebu Heritage Core",
+            zone=District.Zone.METRO_CEBU,
+        )
+        self.category = HeritageCategory.objects.create(
+            code="PD4_CHURCH",
+            name="Colonial Church",
+        )
+        self.site = HeritageSite.objects.create(
+            name="San Nicolas Church",
+            district=self.district,
+            category=self.category,
+            created_by=self.curator_a,
+            municipality="Cebu City",
+            established_year=1584,
+            latitude=Decimal("10.29120"),
+            longitude=Decimal("123.89010"),
+            daily_capacity=800,
+            historical_overview="Historic Augustinian parish established in 1584 in San Nicolas, Cebu City.",
+            is_published=True,
+        )
+
+    def test_iss01_demoting_admin_revokes_is_staff(self):
+        self.assertTrue(self.admin.is_staff)
+        self.admin.role = User.Role.CURATOR
+        self.admin.save()
+        self.admin.refresh_from_db()
+        self.assertFalse(self.admin.is_staff)
+
+    def test_iss02_visitor_count_upper_bound_rejects_overflow(self):
+        self.client.login(username="pd4_curator_a", password="StrongPassword123!")
+        resp = self.client.post(
+            reverse("heritage:log_create"),
+            {
+                "site": self.site.id,
+                "visit_date": timezone.localdate().isoformat(),
+                "local_visitors": 1500000000,
+                "domestic_visitors": 1500000000,
+                "foreign_visitors": 0,
+                "total_visitors": 3000000000,
+                "weather_condition": VisitationLog.WeatherCondition.SUNNY,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(VisitationLog.objects.filter(site=self.site).exists())
+
+    def test_iss03_case_insensitive_username_rejected_on_registration(self):
+        form = RegistrationForm(
+            data={
+                "username": "PD4_Curator_A",
+                "first_name": "Duplicate",
+                "last_name": "Case",
+                "email": "unique_case@wanderinsight.ph",
+                "role": User.Role.VIEWER,
+                "password1": "StrongPassword123!",
+                "password2": "StrongPassword123!",
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("username", form.errors)
+
+    def test_iss04_spoofed_bmp_image_rejected_by_pillow_format_check(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (16, 16), color="red").save(buf, format="BMP")
+        spoofed = SimpleUploadedFile("fake.jpg", buf.getvalue(), content_type="image/jpeg")
+
+        profile_form = ProfileForm(
+            data={
+                "first_name": "Maria",
+                "last_name": "Santos",
+                "email": self.curator_a.email,
+                "contact_number": "+63 917 555 1234",
+            },
+            files={"profile_photo": spoofed},
+            instance=self.curator_a,
+        )
+        self.assertFalse(profile_form.is_valid())
+        self.assertIn("profile_photo", profile_form.errors)
+
+    def test_iss05_reassigned_site_revokes_former_curator_log_access(self):
+        log = VisitationLog.objects.create(
+            site=self.site,
+            recorded_by=self.curator_a,
+            visit_date=timezone.localdate() - timedelta(days=1),
+            local_visitors=40,
+            domestic_visitors=30,
+            foreign_visitors=10,
+            total_visitors=80,
+        )
+        self.assertTrue(log.can_manage(self.curator_a))
+        self.site.created_by = self.curator_b
+        self.site.save()
+        log.refresh_from_db()
+        self.assertFalse(log.can_manage(self.curator_a))
+        self.assertTrue(log.can_manage(self.curator_b))
+
+    def test_iss07_iss08_iss09_malformed_query_params_do_not_500(self):
+        self.client.login(username="pd4_curator_a", password="StrongPassword123!")
+
+        # ISS-07: Impossible calendar date (2025-02-30)
+        resp_date = self.client.get(
+            reverse("heritage:log_list") + "?date_from=not-a-date&date_to=2025-02-30"
+        )
+        self.assertEqual(resp_date.status_code, 200)
+
+        # ISS-08: Unicode superscript digit '²' (%C2%B2)
+        resp_super_site = self.client.get(reverse("heritage:site_list") + "?district=%C2%B2&category=%C2%B2")
+        self.assertEqual(resp_super_site.status_code, 200)
+        resp_super_log = self.client.get(reverse("heritage:log_list") + "?site=%C2%B2")
+        self.assertEqual(resp_super_log.status_code, 200)
+
+        # ISS-09: NUL byte (%00) in search query
+        resp_nul = self.client.get(reverse("heritage:site_list") + "?q=%00test")
+        self.assertEqual(resp_nul.status_code, 200)
+
+    def test_iss11_contact_number_requires_at_least_seven_digits(self):
+        form = ProfileForm(
+            data={
+                "first_name": "Maria",
+                "last_name": "Santos",
+                "email": self.curator_a.email,
+                "contact_number": "-------",
+            },
+            instance=self.curator_a,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("contact_number", form.errors)
+
+    def test_iss12_reserved_slug_branded_csrf_and_styled_405_logout(self):
+        # Reserved slug 'new' does not collide with /heritage/sites/new/
+        site_new = HeritageSite.objects.create(
+            name="New",
+            district=self.district,
+            category=self.category,
+            created_by=self.curator_a,
+            municipality="Cebu City",
+            established_year=1900,
+            latitude=Decimal("10.29500"),
+            longitude=Decimal("123.90300"),
+            daily_capacity=200,
+            historical_overview="Historic building whose name collides with the reserved create path.",
+        )
+        self.assertNotEqual(site_new.slug, "new")
+        self.assertTrue(site_new.slug.startswith("new-site"))
+
+        # Branded CSRF failure view returns 403 with WanderInsight copy
+        rf = RequestFactory()
+        req = rf.post("/accounts/login/")
+        req.user = self.curator_a
+        csrf_resp = custom_csrf_failure(req, reason="CSRF token missing.")
+        self.assertEqual(csrf_resp.status_code, 403)
+        self.assertIn(b"Form Session Expired", csrf_resp.content)
+
+        # GET /accounts/logout/ returns styled 405 with Allow: POST (not 0-byte empty body)
+        self.client.login(username="pd4_curator_a", password="StrongPassword123!")
+        resp_get = self.client.get(reverse("accounts:logout"))
+        self.assertEqual(resp_get.status_code, 405)
+        self.assertEqual(resp_get["Allow"], "POST")
+        self.assertContains(resp_get, "Use the Log Out Button", status_code=405)
+
 
 
